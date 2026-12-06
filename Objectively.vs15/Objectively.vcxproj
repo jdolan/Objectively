@@ -30,6 +30,7 @@
     <ClInclude Include="..\Sources\Objectively\Dictionary.h" />
     <ClInclude Include="..\Sources\Objectively\Enum.h" />
     <ClInclude Include="..\Sources\Objectively\Error.h" />
+    <ClInclude Include="..\Sources\Objectively\FileStream.h" />
     <ClInclude Include="..\Sources\Objectively\Hash.h" />
     <ClInclude Include="..\Sources\Objectively\HashTable.h" />
     <ClInclude Include="..\Sources\Objectively\IndexPath.h" />
@@ -49,12 +50,15 @@
     <ClInclude Include="..\Sources\Objectively\OperationQueue.h" />
     <ClInclude Include="..\Sources\Objectively\Pointer.h" />
     <ClInclude Include="..\Sources\Objectively\PointerArray.h" />
+    <ClInclude Include="..\Sources\Objectively\PipeStream.h" />
+    <ClInclude Include="..\Sources\Objectively\Process.h" />
     <ClInclude Include="..\Sources\Objectively\Regexp.h" />
     <ClInclude Include="..\Sources\Objectively\RESTClient.h" />
     <ClInclude Include="..\Sources\Objectively\Resource.h" />
     <ClInclude Include="..\Sources\Objectively\Set.h" />
     <ClInclude Include="..\Sources\Objectively\String.h" />
     <ClInclude Include="..\Sources\Objectively\StringReader.h" />
+    <ClInclude Include="..\Sources\Objectively\Stream.h" />
     <ClInclude Include="..\Sources\Objectively\Thread.h" />
     <ClInclude Include="..\Sources\Objectively\ThreadPool.h" />
     <ClInclude Include="..\Sources\Objectively\Types.h" />
@@ -90,6 +94,7 @@
     <ClCompile Include="..\Sources\Objectively\Dictionary.c" />
     <ClCompile Include="..\Sources\Objectively\Enum.c" />
     <ClCompile Include="..\Sources\Objectively\Error.c" />
+    <ClCompile Include="..\Sources\Objectively\FileStream.c" />
     <ClCompile Include="..\Sources\Objectively\Hash.c" />
     <ClCompile Include="..\Sources\Objectively\HashTable.c" />
     <ClCompile Include="..\Sources\Objectively\IndexPath.c" />
@@ -108,12 +113,15 @@
     <ClCompile Include="..\Sources\Objectively\OperationQueue.c" />
     <ClCompile Include="..\Sources\Objectively\Pointer.c" />
     <ClCompile Include="..\Sources\Objectively\PointerArray.c" />
+    <ClCompile Include="..\Sources\Objectively\PipeStream.c" />
+    <ClCompile Include="..\Sources\Objectively\Process.c" />
     <ClCompile Include="..\Sources\Objectively\Regexp.c" />
     <ClCompile Include="..\Sources\Objectively\RESTClient.c" />
     <ClCompile Include="..\Sources\Objectively\Resource.c" />
     <ClCompile Include="..\Sources\Objectively\Set.c" />
     <ClCompile Include="..\Sources\Objectively\String.c" />
     <ClCompile Include="..\Sources\Objectively\StringReader.c" />
+    <ClCompile Include="..\Sources\Objectively\Stream.c" />
     <ClCompile Include="..\Sources\Objectively\Thread.c" />
     <ClCompile Include="..\Sources\Objectively\ThreadPool.c" />
     <ClCompile Include="..\Sources\Objectively\URL.c" />

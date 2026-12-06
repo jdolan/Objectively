@@ -84,6 +84,8 @@
 		CE4F5360202A8C8600D71C07 /* Resource.c in Sources */ = {isa = PBXBuildFile; fileRef = CE4F5352202A8BDD00D71C07 /* Resource.c */; };
 		CE594BD31F47BA07004D74FF /* StringReader.c in Sources */ = {isa = PBXBuildFile; fileRef = CE594BD11F47BA07004D74FF /* StringReader.c */; };
 		CE594BD41F47BA07004D74FF /* StringReader.h in Headers */ = {isa = PBXBuildFile; fileRef = CE594BD21F47BA07004D74FF /* StringReader.h */; settings = {ATTRIBUTES = (Public, ); }; };
+		32040AE4C59149B4A9FB5E267176C06B /* Stream.c in Sources */ = {isa = PBXBuildFile; fileRef = 3C2C34E151444A14ADF0741FF463CA08 /* Stream.c */; };
+		052DF5254027435FB9E2377D9B4E05D7 /* Stream.h in Headers */ = {isa = PBXBuildFile; fileRef = A5F8D1B179C84F55B2434A275F8674E2 /* Stream.h */; settings = {ATTRIBUTES = (Public, ); }; };
 		CE594BDD1F49F931004D74FF /* Objectively.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = CE76D9681C48218E0096DD31 /* Objectively.framework */; };
 		CE594BE31F49F93F004D74FF /* StringReader.c in Sources */ = {isa = PBXBuildFile; fileRef = CE594BD51F49F8DB004D74FF /* StringReader.c */; };
 		CE6717091F93C289001C2767 /* Regexp.h in Headers */ = {isa = PBXBuildFile; fileRef = CE6717071F93C289001C2767 /* Regexp.h */; settings = {ATTRIBUTES = (Public, ); }; };
@@ -99,7 +101,13 @@
 		CE76D9741C4821CE0096DD31 /* DateFormatter.c in Sources */ = {isa = PBXBuildFile; fileRef = CE76D86A1C481C4E0096DD31 /* DateFormatter.c */; };
 		CE76D9751C4821CE0096DD31 /* Dictionary.c in Sources */ = {isa = PBXBuildFile; fileRef = CE76D86C1C481C4E0096DD31 /* Dictionary.c */; };
 		CE76D9761C4821CE0096DD31 /* Error.c in Sources */ = {isa = PBXBuildFile; fileRef = CE76D86E1C481C4E0096DD31 /* Error.c */; };
+		1B827393965A402C8F1A033FE4B435D5 /* FileStream.c in Sources */ = {isa = PBXBuildFile; fileRef = 3AED5CBA515E4C43A3B51B9F046ECD0A /* FileStream.c */; };
+		113487B38A0248DDB4783569255A677E /* FileStream.h in Headers */ = {isa = PBXBuildFile; fileRef = A01A36572C5D4F7591A55FEFC1424EB2 /* FileStream.h */; settings = {ATTRIBUTES = (Public, ); }; };
 		CE76D9771C4821CE0096DD31 /* Hash.c in Sources */ = {isa = PBXBuildFile; fileRef = CE76D8701C481C4E0096DD31 /* Hash.c */; };
+		6DF28CF1FC734724AD9DDF6871B12267 /* PipeStream.c in Sources */ = {isa = PBXBuildFile; fileRef = 3C17DCC44A6F4DBD8657641016FAEC53 /* PipeStream.c */; };
+		8D5C281E52224028A29082999E503FCB /* PipeStream.h in Headers */ = {isa = PBXBuildFile; fileRef = 377DC68DEF274E6D98430CF5FB5B8793 /* PipeStream.h */; settings = {ATTRIBUTES = (Public, ); }; };
+		472179CBCA594C198CF6C13BF9F08D15 /* Process.c in Sources */ = {isa = PBXBuildFile; fileRef = 8DE21CFA9B3545499132D9CEE3AA5DB5 /* Process.c */; };
+		6D6BFB57C82349228E2A7C8E3DBB3FD4 /* Process.h in Headers */ = {isa = PBXBuildFile; fileRef = 27416DA102E34C47B82518019B8809EE /* Process.h */; settings = {ATTRIBUTES = (Public, ); }; };
 		CE76D9781C4821CE0096DD31 /* JSONPath.c in Sources */ = {isa = PBXBuildFile; fileRef = CE76D8721C481C4E0096DD31 /* JSONPath.c */; };
 		CE76D97B1C4821CE0096DD31 /* Lock.c in Sources */ = {isa = PBXBuildFile; fileRef = CE76D8C51C481C4E0096DD31 /* Lock.c */; };
 		CE76D97C1C4821CE0096DD31 /* Log.c in Sources */ = {isa = PBXBuildFile; fileRef = CE76D8C71C481C4E0096DD31 /* Log.c */; };
@@ -937,6 +945,8 @@
 		CE4F5363202A924B00D71C07 /* Config.h.in */ = {isa = PBXFileReference; lastKnownFileType = text; path = Config.h.in; sourceTree = "<group>"; };
 		CE594BD11F47BA07004D74FF /* StringReader.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; path = StringReader.c; sourceTree = "<group>"; };
 		CE594BD21F47BA07004D74FF /* StringReader.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = StringReader.h; sourceTree = "<group>"; };
+		3C2C34E151444A14ADF0741FF463CA08 /* Stream.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; path = Stream.c; sourceTree = "<group>"; };
+		A5F8D1B179C84F55B2434A275F8674E2 /* Stream.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = Stream.h; sourceTree = "<group>"; };
 		CE594BD51F49F8DB004D74FF /* StringReader.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = StringReader.c; sourceTree = "<group>"; };
 		CE594BE21F49F931004D74FF /* Objectively-StringReader */ = {isa = PBXFileReference; explicitFileType = "compiled.mach-o.executable"; includeInIndex = 0; path = "Objectively-StringReader"; sourceTree = BUILT_PRODUCTS_DIR; };
 		CE6717071F93C289001C2767 /* Regexp.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = Regexp.h; sourceTree = "<group>"; };
@@ -962,6 +972,8 @@
 		CE76D86D1C481C4E0096DD31 /* Dictionary.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; lineEnding = 0; path = Dictionary.h; sourceTree = "<group>"; xcLanguageSpecificationIdentifier = xcode.lang.objcpp; };
 		CE76D86E1C481C4E0096DD31 /* Error.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; lineEnding = 0; path = Error.c; sourceTree = "<group>"; xcLanguageSpecificationIdentifier = xcode.lang.c; };
 		CE76D86F1C481C4E0096DD31 /* Error.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; lineEnding = 0; path = Error.h; sourceTree = "<group>"; xcLanguageSpecificationIdentifier = xcode.lang.objcpp; };
+		3AED5CBA515E4C43A3B51B9F046ECD0A /* FileStream.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; path = FileStream.c; sourceTree = "<group>"; };
+		A01A36572C5D4F7591A55FEFC1424EB2 /* FileStream.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = FileStream.h; sourceTree = "<group>"; };
 		CE76D8701C481C4E0096DD31 /* Hash.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; path = Hash.c; sourceTree = "<group>"; };
 		CE76D8711C481C4E0096DD31 /* Hash.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = Hash.h; sourceTree = "<group>"; };
 		CE76D8721C481C4E0096DD31 /* JSONPath.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; path = JSONPath.c; sourceTree = "<group>"; };
@@ -1094,6 +1106,10 @@
 		CEF601CB2FEAB202005C680C /* Pointer.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = Pointer.h; sourceTree = "<group>"; };
 		CEF601CC2FEAB202005C680C /* Pointer.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = Pointer.c; sourceTree = "<group>"; };
 		CEF601CD2FEAB202005C680C /* PointerArray.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = PointerArray.h; sourceTree = "<group>"; };
+		3C17DCC44A6F4DBD8657641016FAEC53 /* PipeStream.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; path = PipeStream.c; sourceTree = "<group>"; };
+		377DC68DEF274E6D98430CF5FB5B8793 /* PipeStream.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = PipeStream.h; sourceTree = "<group>"; };
+		8DE21CFA9B3545499132D9CEE3AA5DB5 /* Process.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; path = Process.c; sourceTree = "<group>"; };
+		27416DA102E34C47B82518019B8809EE /* Process.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = Process.h; sourceTree = "<group>"; };
 		CEF601CE2FEAB202005C680C /* PointerArray.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = PointerArray.c; sourceTree = "<group>"; };
 		CEF601DE2FEAB228005C680C /* Objectively-PointerArray */ = {isa = PBXFileReference; explicitFileType = "compiled.mach-o.executable"; includeInIndex = 0; path = "Objectively-PointerArray"; sourceTree = BUILT_PRODUCTS_DIR; };
 		CEF601DF2FEAB24E005C680C /* PointerArray.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = PointerArray.c; sourceTree = "<group>"; };
@@ -1406,6 +1422,8 @@
 				CE6BC16B1D79960C0070FB2D /* Enum.h */,
 				CE76D86E1C481C4E0096DD31 /* Error.c */,
 				CE76D86F1C481C4E0096DD31 /* Error.h */,
+				3AED5CBA515E4C43A3B51B9F046ECD0A /* FileStream.c */,
+				A01A36572C5D4F7591A55FEFC1424EB2 /* FileStream.h */,
 				CE76D8701C481C4E0096DD31 /* Hash.c */,
 				CE76D8711C481C4E0096DD31 /* Hash.h */,
 				A1B2C3D4E5F60718293A4B61 /* HashTable.c */,
@@ -1443,6 +1461,10 @@
 				CEF601CB2FEAB202005C680C /* Pointer.h */,
 				CEF601CE2FEAB202005C680C /* PointerArray.c */,
 				CEF601CD2FEAB202005C680C /* PointerArray.h */,
+				3C17DCC44A6F4DBD8657641016FAEC53 /* PipeStream.c */,
+				377DC68DEF274E6D98430CF5FB5B8793 /* PipeStream.h */,
+				8DE21CFA9B3545499132D9CEE3AA5DB5 /* Process.c */,
+				27416DA102E34C47B82518019B8809EE /* Process.h */,
 				CE6717081F93C289001C2767 /* Regexp.c */,
 				CE6717071F93C289001C2767 /* Regexp.h */,
 				022F82E935C7322D8BF6D8EF /* RESTClient.c */,
@@ -1455,6 +1477,8 @@
 				CE76D8E81C481C4E0096DD31 /* String.h */,
 				CE594BD11F47BA07004D74FF /* StringReader.c */,
 				CE594BD21F47BA07004D74FF /* StringReader.h */,
+				3C2C34E151444A14ADF0741FF463CA08 /* Stream.c */,
+				A5F8D1B179C84F55B2434A275F8674E2 /* Stream.h */,
 				CE76D8E91C481C4E0096DD31 /* Thread.c */,
 				CE76D8EA1C481C4E0096DD31 /* Thread.h */,
 				9C2FE7612EDDB2F063109328 /* ThreadPool.c */,
@@ -1666,6 +1690,7 @@
 				CE76DA0C1C4860120096DD31 /* Dictionary.h in Headers */,
 				CE6BC16D1D79960C0070FB2D /* Enum.h in Headers */,
 				CE76DA0D1C4860120096DD31 /* Error.h in Headers */,
+				113487B38A0248DDB4783569255A677E /* FileStream.h in Headers */,
 				CE76DA0E1C4860120096DD31 /* Hash.h in Headers */,
 				A1B2C3D4E5F60718293A4B5C /* HashTable.h in Headers */,
 				CEB078C41D7605C200ABA6B3 /* IndexPath.h in Headers */,
@@ -1685,12 +1710,15 @@
 				CE76DA1F1C4860120096DD31 /* OperationQueue.h in Headers */,
 				CEF601CF2FEAB202005C680C /* Pointer.h in Headers */,
 				CEF601D02FEAB202005C680C /* PointerArray.h in Headers */,
+				8D5C281E52224028A29082999E503FCB /* PipeStream.h in Headers */,
+				6D6BFB57C82349228E2A7C8E3DBB3FD4 /* Process.h in Headers */,
 				CE6717091F93C289001C2767 /* Regexp.h in Headers */,
 				F0657245161BBE650ECF5718 /* RESTClient.h in Headers */,
 				CE3BCDD21DB6FA62002E6C6D /* Resource.h in Headers */,
 				CE76DA211C4860130096DD31 /* Set.h in Headers */,
 				CE76DA221C4860130096DD31 /* String.h in Headers */,
 				CE594BD41F47BA07004D74FF /* StringReader.h in Headers */,
+				052DF5254027435FB9E2377D9B4E05D7 /* Stream.h in Headers */,
 				CE76DA231C4860130096DD31 /* Thread.h in Headers */,
 				C63981E92917506BA5025BBF /* ThreadPool.h in Headers */,
 				CE76DA241C4860130096DD31 /* Types.h in Headers */,
@@ -2451,8 +2479,11 @@
 				CE76D9741C4821CE0096DD31 /* DateFormatter.c in Sources */,
 				CE76D9751C4821CE0096DD31 /* Dictionary.c in Sources */,
 				CE76D9761C4821CE0096DD31 /* Error.c in Sources */,
+				1B827393965A402C8F1A033FE4B435D5 /* FileStream.c in Sources */,
 				CE6BC16C1D79960C0070FB2D /* Enum.c in Sources */,
 				CE76D9771C4821CE0096DD31 /* Hash.c in Sources */,
+				6DF28CF1FC734724AD9DDF6871B12267 /* PipeStream.c in Sources */,
+				472179CBCA594C198CF6C13BF9F08D15 /* Process.c in Sources */,
 				A1B2C3D4E5F60718293A4B5D /* HashTable.c in Sources */,
 				CEB078C31D7605C200ABA6B3 /* IndexPath.c in Sources */,
 				CEB20D571D771B7A000EF6F3 /* IndexSet.c in Sources */,
@@ -2476,6 +2507,7 @@
 				CE76D9891C4821CE0096DD31 /* Set.c in Sources */,
 				CE76D98A1C4821CE0096DD31 /* String.c in Sources */,
 				CE594BD31F47BA07004D74FF /* StringReader.c in Sources */,
+				32040AE4C59149B4A9FB5E267176C06B /* Stream.c in Sources */,
 				CE76D98B1C4821CE0096DD31 /* Thread.c in Sources */,
 				266F7D92119FCF6C9B852B75 /* ThreadPool.c in Sources */,
 				CE76D98C1C4821CE0096DD31 /* URL.c in Sources */,

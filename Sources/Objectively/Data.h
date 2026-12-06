@@ -24,6 +24,7 @@
 #pragma once
 
 #include <Objectively/Object.h>
+#include <Objectively/Stream.h>
 
 /**
  * @file
@@ -269,6 +270,36 @@ struct DataInterface {
    * @memberof Data
    */
   bool (*writeToFile)(const Data *self, const char *path);
+
+  /**
+   * @fn bool Data::writeToStream(const Data *self, Stream *stream)
+   * @brief Writes this Data to `stream`.
+   * @param self The Data.
+   * @param stream The writable Stream.
+   * @return `true` on success, `false` on error.
+   * @memberof Data
+   */
+  bool (*writeToStream)(const Data *self, Stream *stream);
+
+  /**
+   * @static
+   * @fn Data *Data::dataWithStream(Stream *stream)
+   * @brief Returns a new Data with the contents of `stream`.
+   * @param stream The readable Stream.
+   * @return The new Data, or `NULL` on error.
+   * @memberof Data
+   */
+  Data *(*dataWithStream)(Stream *stream);
+
+  /**
+   * @fn Data *Data::initWithStream(Data *self, Stream *stream)
+   * @brief Initializes this Data with the contents of `stream`.
+   * @param self The Data.
+   * @param stream The readable Stream.
+   * @return The initialized Data, or `NULL` on error.
+   * @memberof Data
+   */
+  Data *(*initWithStream)(Data *self, Stream *stream);
 
 };
 

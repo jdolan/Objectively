@@ -57,6 +57,9 @@
     <ClInclude Include="..\Sources\Objectively\Error.h">
       <Filter>Sources\Objectively</Filter>
     </ClInclude>
+    <ClInclude Include="..\Sources\Objectively\FileStream.h">
+      <Filter>Sources\Objectively</Filter>
+    </ClInclude>
     <ClInclude Include="..\Sources\Objectively\Hash.h">
       <Filter>Sources\Objectively</Filter>
     </ClInclude>
@@ -114,6 +117,12 @@
     <ClInclude Include="..\Sources\Objectively\PointerArray.h">
       <Filter>Sources\Objectively</Filter>
     </ClInclude>
+    <ClInclude Include="..\Sources\Objectively\PipeStream.h">
+      <Filter>Sources\Objectively</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Sources\Objectively\Process.h">
+      <Filter>Sources\Objectively</Filter>
+    </ClInclude>
     <ClInclude Include="..\Sources\Objectively\Resource.h">
       <Filter>Sources\Objectively</Filter>
     </ClInclude>
@@ -124,6 +133,9 @@
       <Filter>Sources\Objectively</Filter>
     </ClInclude>
     <ClInclude Include="..\Sources\Objectively\StringReader.h">
+      <Filter>Sources\Objectively</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Sources\Objectively\Stream.h">
       <Filter>Sources\Objectively</Filter>
     </ClInclude>
     <ClInclude Include="..\Sources\Objectively\Thread.h">
@@ -230,6 +242,9 @@
     <ClCompile Include="..\Sources\Objectively\Error.c">
       <Filter>Sources\Objectively</Filter>
     </ClCompile>
+    <ClCompile Include="..\Sources\Objectively\FileStream.c">
+      <Filter>Sources\Objectively</Filter>
+    </ClCompile>
     <ClCompile Include="..\Sources\Objectively\Hash.c">
       <Filter>Sources\Objectively</Filter>
     </ClCompile>
@@ -284,6 +299,12 @@
     <ClCompile Include="..\Sources\Objectively\PointerArray.c">
       <Filter>Sources\Objectively</Filter>
     </ClCompile>
+    <ClCompile Include="..\Sources\Objectively\PipeStream.c">
+      <Filter>Sources\Objectively</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Sources\Objectively\Process.c">
+      <Filter>Sources\Objectively</Filter>
+    </ClCompile>
     <ClCompile Include="..\Sources\Objectively\Resource.c">
       <Filter>Sources\Objectively</Filter>
     </ClCompile>
@@ -294,6 +315,9 @@
       <Filter>Sources\Objectively</Filter>
     </ClCompile>
     <ClCompile Include="..\Sources\Objectively\StringReader.c">
+      <Filter>Sources\Objectively</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Sources\Objectively\Stream.c">
       <Filter>Sources\Objectively</Filter>
     </ClCompile>
     <ClCompile Include="..\Sources\Objectively\Thread.c">
