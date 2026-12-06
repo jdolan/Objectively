@@ -28,7 +28,7 @@ static uint32_t capabilities(const Stream *self) {
  * @fn void FileStream::close(Stream *self)
  * @memberof FileStream
  */
-static void close(Stream *self) {
+static void closeStream(Stream *self) {
 
   FileStream *this = (FileStream *) self;
   if (this->file && this->ownsFile) {
@@ -45,7 +45,7 @@ static void close(Stream *self) {
  * @fn bool FileStream::flush(Stream *self)
  * @memberof FileStream
  */
-static bool flush(Stream *self) {
+static bool flushStream(Stream *self) {
 
   FileStream *this = (FileStream *) self;
   if (!this->file || fflush(this->file) != 0) {
@@ -117,7 +117,7 @@ static FileStream *initWithPath(FileStream *self, const char *path, const char *
  * @fn size_t FileStream::read(Stream *self, void *bytes, size_t length)
  * @memberof FileStream
  */
-static size_t read(Stream *self, void *bytes, size_t length) {
+static size_t readStream(Stream *self, void *bytes, size_t length) {
 
   FileStream *this = (FileStream *) self;
   if (!length) {
@@ -157,7 +157,7 @@ static bool seek(Stream *self, int64_t offset, int whence) {
  * @fn int64_t FileStream::tell(const Stream *self)
  * @memberof FileStream
  */
-static int64_t tell(const Stream *self) {
+static int64_t tellStream(const Stream *self) {
 
   const FileStream *this = (const FileStream *) self;
   if (!this->file) {
@@ -178,7 +178,7 @@ static int64_t tell(const Stream *self) {
  * @fn size_t FileStream::write(Stream *self, const void *bytes, size_t length)
  * @memberof FileStream
  */
-static size_t write(Stream *self, const void *bytes, size_t length) {
+static size_t writeStream(Stream *self, const void *bytes, size_t length) {
 
   FileStream *this = (FileStream *) self;
   const size_t count = this->file ? fwrite(bytes, 1, length, this->file) : 0;
@@ -200,12 +200,12 @@ static void initialize(Class *clazz) {
 
   StreamInterface *stream = (StreamInterface *) clazz->interface;
   stream->capabilities = capabilities;
-  stream->close = close;
-  stream->flush = flush;
-  stream->read = read;
+  stream->close = closeStream;
+  stream->flush = flushStream;
+  stream->read = readStream;
   stream->seek = seek;
-  stream->tell = tell;
-  stream->write = write;
+  stream->tell = tellStream;
+  stream->write = writeStream;
 
   ((FileStreamInterface *) clazz->interface)->fileStreamWithPath = fileStreamWithPath;
   ((FileStreamInterface *) clazz->interface)->initWithFile = initWithFile;
