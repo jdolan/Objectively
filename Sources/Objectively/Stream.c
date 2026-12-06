@@ -36,7 +36,7 @@ static uint32_t capabilities(const Stream *self) {
  * @fn void Stream::close(Stream *self)
  * @memberof Stream
  */
-static void close(Stream *self) {
+static void closeStream(Stream *self) {
   self->capabilities = 0;
   self->status = StreamStatusClosed;
 }
@@ -45,7 +45,7 @@ static void close(Stream *self) {
  * @fn bool Stream::flush(Stream *self)
  * @memberof Stream
  */
-static bool flush(Stream *self) {
+static bool flushStream(Stream *self) {
   self->status = StreamStatusError;
   return false;
 }
@@ -68,7 +68,7 @@ static Stream *init(Stream *self) {
  * @fn size_t Stream::read(Stream *self, void *bytes, size_t length)
  * @memberof Stream
  */
-static size_t read(Stream *self, void *bytes, size_t length) {
+static size_t readStream(Stream *self, void *bytes, size_t length) {
 
   (void) bytes;
   (void) length;
@@ -89,7 +89,7 @@ static StreamStatus status(const Stream *self) {
  * @fn bool Stream::seek(Stream *self, int64_t offset, int whence)
  * @memberof Stream
  */
-static bool seek(Stream *self, int64_t offset, int whence) {
+static bool seekStream(Stream *self, int64_t offset, int whence) {
 
   (void) offset;
   (void) whence;
@@ -102,7 +102,7 @@ static bool seek(Stream *self, int64_t offset, int whence) {
  * @fn int64_t Stream::tell(const Stream *self)
  * @memberof Stream
  */
-static int64_t tell(const Stream *self) {
+static int64_t tellStream(const Stream *self) {
 
   ((Stream *) self)->status = StreamStatusError;
   return -1;
@@ -112,7 +112,7 @@ static int64_t tell(const Stream *self) {
  * @fn size_t Stream::write(Stream *self, const void *bytes, size_t length)
  * @memberof Stream
  */
-static size_t write(Stream *self, const void *bytes, size_t length) {
+static size_t writeStream(Stream *self, const void *bytes, size_t length) {
 
   (void) bytes;
   (void) length;
@@ -131,14 +131,14 @@ static void initialize(Class *clazz) {
   ((ObjectInterface *) clazz->interface)->dealloc = dealloc;
 
   ((StreamInterface *) clazz->interface)->capabilities = capabilities;
-  ((StreamInterface *) clazz->interface)->close = close;
-  ((StreamInterface *) clazz->interface)->flush = flush;
+  ((StreamInterface *) clazz->interface)->close = closeStream;
+  ((StreamInterface *) clazz->interface)->flush = flushStream;
   ((StreamInterface *) clazz->interface)->init = init;
-  ((StreamInterface *) clazz->interface)->read = read;
+  ((StreamInterface *) clazz->interface)->read = readStream;
   ((StreamInterface *) clazz->interface)->status = status;
-  ((StreamInterface *) clazz->interface)->seek = seek;
-  ((StreamInterface *) clazz->interface)->tell = tell;
-  ((StreamInterface *) clazz->interface)->write = write;
+  ((StreamInterface *) clazz->interface)->seek = seekStream;
+  ((StreamInterface *) clazz->interface)->tell = tellStream;
+  ((StreamInterface *) clazz->interface)->write = writeStream;
 }
 
 /**
