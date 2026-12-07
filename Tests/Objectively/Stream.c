@@ -7,7 +7,6 @@
  * arising from the use of this software.
  */
 
-#include <stdio.h>
 #include <string.h>
 
 #include <check.h>
@@ -19,10 +18,13 @@ START_TEST(file_stream) {
   const char *path = "Objectively_Stream.test";
   const uint8_t bytes[] = "stream data";
 
-  FileStream *stream = $(alloc(FileStream), initWithPath, path, "w+b");
+  File *file = $(alloc(File), initWithPath, path, FileReadable | FileWritable | FileCreate | FileTruncate);
+  ck_assert_ptr_ne(NULL, file);
+
+  FileStream *stream = $(alloc(FileStream), initWithFile, file);
   ck_assert_ptr_ne(NULL, stream);
-  ck_assert_int_eq(StreamReadable | StreamWritable | StreamSeekable,
-                   $((Stream *) stream, capabilities));
+  ck_assert_int_eq(StreamReadable | StreamWritable | StreamSeekable, stream->stream.capabilities);
+  release(file);
 
   Data *data = $(alloc(Data), initWithBytes, bytes, sizeof(bytes) - 1);
   ck_assert($(data, writeToStream, (Stream *) stream));
@@ -38,27 +40,80 @@ START_TEST(file_stream) {
   remove(path);
 } END_TEST
 
-START_TEST(borrowed_file) {
+START_TEST(file) {
 
-  FILE *file = tmpfile();
+  const char *path = "Objectively_File.test";
+  File *file = $(alloc(File), initWithPath, path, FileReadable | FileWritable | FileCreate | FileTruncate);
   ck_assert_ptr_ne(NULL, file);
 
-  FileStream *stream = $(alloc(FileStream), initWithFile, file, false, StreamWritable);
-  ck_assert_ptr_ne(NULL, stream);
-  ck_assert_int_eq(4, $((Stream *) stream, write, (const uint8_t *) "test", 4));
-  ck_assert($((Stream *) stream, flush));
-  release(stream);
+  ck_assert($(file, isOpen));
+  ck_assert($(file, isReadable));
+  ck_assert($(file, isSeekable));
+  ck_assert($(file, isWritable));
+  ck_assert_int_eq(4, $(file, write, "test", 4));
+  ck_assert($(file, seek, 0, SEEK_SET));
 
-  ck_assert_int_eq(0, fseek(file, 0, SEEK_SET));
-  ck_assert_int_eq('t', fgetc(file));
-  fclose(file);
+  char bytes[4];
+  ck_assert_int_eq(4, $(file, read, bytes, sizeof(bytes)));
+  ck_assert_mem_eq("test", bytes, sizeof(bytes));
+  ck_assert_int_eq(4, $(file, tell));
+
+  release(file);
+  remove(path);
+} END_TEST
+
+START_TEST(file_modes) {
+
+  const char *path = "Objectively_FileModes.test";
+
+  File *file = $(alloc(File), initWithPath, path, FileWritable | FileCreate | FileTruncate);
+  ck_assert_ptr_ne(NULL, file);
+  ck_assert_int_eq(3, $(file, write, "one", 3));
+  release(file);
+
+  file = $(alloc(File), initWithPath, path, FileWritable | FileAppend);
+  ck_assert_ptr_ne(NULL, file);
+  ck_assert_int_eq(3, $(file, write, "two", 3));
+  release(file);
+
+  file = $(alloc(File), initWithPath, path, FileReadable);
+  ck_assert_ptr_ne(NULL, file);
+
+  char bytes[6];
+  ck_assert_int_eq(sizeof(bytes), $(file, read, bytes, sizeof(bytes)));
+  ck_assert_mem_eq("onetwo", bytes, sizeof(bytes));
+
+  release(file);
+  remove(path);
+} END_TEST
+
+START_TEST(pipe) {
+
+  Pipe *pipe = $(alloc(Pipe), init, true, true);
+  ck_assert_ptr_ne(NULL, pipe);
+  ck_assert($(pipe, isReadable));
+  ck_assert($(pipe, isWritable));
+
+  const char *message = "pipe data";
+  char bytes[sizeof("pipe data")];
+  ck_assert_int_eq(strlen(message), $(pipe->write, write, message, strlen(message)));
+  ck_assert_int_eq(strlen(message), $(pipe->read, read, bytes, sizeof(bytes)));
+  ck_assert_mem_eq(message, bytes, strlen(message));
+
+  $(pipe, closeWrite);
+  ck_assert(!$(pipe, isWritable));
+  ck_assert_int_eq(0, $(pipe->read, read, bytes, sizeof(bytes)));
+
+  release(pipe);
 } END_TEST
 
 int main(void) {
 
   TCase *tcase = tcase_create("Stream");
   tcase_add_test(tcase, file_stream);
-  tcase_add_test(tcase, borrowed_file);
+  tcase_add_test(tcase, file);
+  tcase_add_test(tcase, file_modes);
+  tcase_add_test(tcase, pipe);
 
   Suite *suite = suite_create("Stream");
   suite_add_tcase(suite, tcase);

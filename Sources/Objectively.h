@@ -39,6 +39,7 @@
 #include <Objectively/Dictionary.h>
 #include <Objectively/Enum.h>
 #include <Objectively/Error.h>
+#include <Objectively/File.h>
 #include <Objectively/FileStream.h>
 #include <Objectively/Hash.h>
 #include <Objectively/HashTable.h>
@@ -59,6 +60,7 @@
 #include <Objectively/Once.h>
 #include <Objectively/Pointer.h>
 #include <Objectively/PointerArray.h>
+#include <Objectively/Pipe.h>
 #include <Objectively/PipeStream.h>
 #include <Objectively/Process.h>
 #include <Objectively/Regexp.h>

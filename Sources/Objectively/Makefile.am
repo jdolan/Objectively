@@ -17,6 +17,7 @@ pkginclude_HEADERS = \
 	Dictionary.h \
 	Enum.h \
 	Error.h \
+	File.h \
 	FileStream.h \
 	Hash.h \
 	HashTable.h \
@@ -37,6 +38,7 @@ pkginclude_HEADERS = \
 	Once.h \
 	Pointer.h \
 	PointerArray.h \
+	Pipe.h \
 	PipeStream.h \
 	Process.h \
 	Regexp.h \
@@ -76,6 +78,7 @@ libObjectively_la_SOURCES = \
 	Dictionary.c \
 	Enum.c \
 	Error.c \
+	File.c \
 	FileStream.c \
 	Hash.c \
 	HashTable.c \
@@ -95,6 +98,7 @@ libObjectively_la_SOURCES = \
 	OperationQueue.c \
 	Pointer.c \
 	PointerArray.c \
+	Pipe.c \
 	PipeStream.c \
 	Process.c \
 	Regexp.c \

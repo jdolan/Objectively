@@ -3,12 +3,12 @@
  * Copyright (C) 2014 Jay Dolan <jay@jaydolan.com>
  *
  * This software is provided 'as-is', without any express or implied
- * warranty. In no event will the authors be held liable for any damage
+ * warranty. In no event will the authors be held liable for any damages
  * arising from the use of this software.
  */
 
 #include <assert.h>
-#include <string.h>
+#include <errno.h>
 
 #include "FileStream.h"
 
@@ -17,26 +17,16 @@
 #pragma mark - FileStream
 
 /**
- * @fn uint32_t FileStream::capabilities(const Stream *self)
- * @memberof FileStream
- */
-static uint32_t capabilities(const Stream *self) {
-  return self->capabilities;
-}
-
-/**
  * @fn void FileStream::close(Stream *self)
  * @memberof FileStream
  */
 static void closeStream(Stream *self) {
 
   FileStream *this = (FileStream *) self;
-  if (this->file && this->ownsFile) {
-    fclose(this->file);
+  if (this->file) {
+    $(this->file, close);
   }
-
-  this->file = NULL;
-  this->ownsFile = false;
+  this->file = release(this->file);
   this->stream.capabilities = 0;
   this->stream.status = StreamStatusClosed;
 }
@@ -47,9 +37,7 @@ static void closeStream(Stream *self) {
  */
 static bool flushStream(Stream *self) {
 
-  FileStream *this = (FileStream *) self;
-  if (!this->file || fflush(this->file) != 0) {
-    self->status = StreamStatusError;
+  if (self->status == StreamStatusClosed) {
     return false;
   }
 
@@ -58,59 +46,45 @@ static bool flushStream(Stream *self) {
 }
 
 /**
- * @fn FileStream *FileStream::fileStreamWithPath(const char *path, const char *mode)
+ * @fn FileStream *FileStream::initWithFile(FileStream *self, File *file)
  * @memberof FileStream
  */
-static FileStream *fileStreamWithPath(const char *path, const char *mode) {
-  return $(alloc(FileStream), initWithPath, path, mode);
-}
+static FileStream *initWithFile(FileStream *self, File *file) {
 
-/**
- * @fn FileStream *FileStream::initWithFile(FileStream *self, FILE *file, bool ownsFile,
- * uint32_t capabilities)
- * @memberof FileStream
- */
-static FileStream *initWithFile(FileStream *self, FILE *file, bool ownsFile,
-                                uint32_t capabilities) {
-
+  assert(file);
   self = (FileStream *) super(Stream, self, init);
   if (self) {
-    assert(file);
-    self->file = file;
-    self->ownsFile = ownsFile;
-    self->stream.capabilities = capabilities;
+    self->file = retain(file);
+    if ($(file, isReadable)) {
+      self->stream.capabilities |= StreamReadable;
+    }
+    if ($(file, isSeekable)) {
+      self->stream.capabilities |= StreamSeekable;
+    }
+    if ($(file, isWritable)) {
+      self->stream.capabilities |= StreamWritable;
+    }
   }
 
   return self;
 }
 
 /**
- * @fn FileStream *FileStream::initWithPath(FileStream *self, const char *path, const char *mode)
+ * @fn FileStream *FileStream::initWithPath(FileStream *self, const char *path,
+ * FileMode mode)
  * @memberof FileStream
  */
-static FileStream *initWithPath(FileStream *self, const char *path, const char *mode) {
+static FileStream *initWithPath(FileStream *self, const char *path,
+                                FileMode mode) {
 
-  assert(path);
-  assert(mode);
-
-  FILE *file = fopen(path, mode);
+  File *file = $(alloc(File), initWithPath, path, mode);
   if (!file) {
     return release(self);
   }
 
-  uint32_t capabilities = 0;
-  if (strchr(mode, 'r') || strchr(mode, '+')) {
-    capabilities |= StreamReadable;
-  }
-  if (strchr(mode, 'w') || strchr(mode, 'a') || strchr(mode, '+')) {
-    capabilities |= StreamWritable;
-  }
-  if (fseek(file, 0, SEEK_CUR) == 0) {
-    capabilities |= StreamSeekable;
-  }
-  clearerr(file);
-
-  return $(self, initWithFile, file, true, capabilities);
+  self = $(self, initWithFile, file);
+  release(file);
+  return self;
 }
 
 /**
@@ -120,31 +94,40 @@ static FileStream *initWithPath(FileStream *self, const char *path, const char *
 static size_t readStream(Stream *self, void *bytes, size_t length) {
 
   FileStream *this = (FileStream *) self;
+  if (!this->file || !$(this->file, isReadable)) {
+    self->status = StreamStatusClosed;
+    return 0;
+  }
   if (!length) {
     self->status = StreamStatusReady;
     return 0;
   }
 
-  const size_t count = this->file ? fread(bytes, 1, length, this->file) : 0;
-  if (count) {
+  ssize_t count;
+  do {
+    count = $(this->file, read, bytes, length);
+  } while (count < 0 && errno == EINTR);
+  if (count > 0) {
     self->status = StreamStatusReady;
-  } else if (this->file && feof(this->file)) {
+    return (size_t) count;
+  }
+  if (count == 0) {
     self->status = StreamStatusEOF;
-  } else {
-    self->status = StreamStatusError;
+    return 0;
   }
 
-  return count;
+  self->status = StreamStatusError;
+  return 0;
 }
 
 /**
  * @fn bool FileStream::seek(Stream *self, int64_t offset, int whence)
  * @memberof FileStream
  */
-static bool seek(Stream *self, int64_t offset, int whence) {
+static bool seekStream(Stream *self, int64_t offset, int whence) {
 
   FileStream *this = (FileStream *) self;
-  if (!this->file || fseek(this->file, (long) offset, whence) != 0) {
+  if (!this->file || !$(this->file, seek, offset, whence)) {
     self->status = StreamStatusError;
     return false;
   }
@@ -165,7 +148,7 @@ static int64_t tellStream(const Stream *self) {
     return -1;
   }
 
-  const long offset = ftell(this->file);
+  const int64_t offset = $(this->file, tell);
   if (offset < 0) {
     ((Stream *) self)->status = StreamStatusError;
     return -1;
@@ -181,14 +164,22 @@ static int64_t tellStream(const Stream *self) {
 static size_t writeStream(Stream *self, const void *bytes, size_t length) {
 
   FileStream *this = (FileStream *) self;
-  const size_t count = this->file ? fwrite(bytes, 1, length, this->file) : 0;
-  if (count == length) {
-    self->status = StreamStatusReady;
-  } else {
-    self->status = StreamStatusError;
+  if (!this->file || !$(this->file, isWritable)) {
+    self->status = StreamStatusClosed;
+    return 0;
   }
 
-  return count;
+  ssize_t count;
+  do {
+    count = $(this->file, write, bytes, length);
+  } while (count < 0 && errno == EINTR);
+  if (count >= 0) {
+    self->status = count == (ssize_t) length ? StreamStatusReady : StreamStatusNotReady;
+    return (size_t) count;
+  }
+
+  self->status = StreamStatusError;
+  return 0;
 }
 
 #pragma mark - Class lifecycle
@@ -199,17 +190,16 @@ static size_t writeStream(Stream *self, const void *bytes, size_t length) {
 static void initialize(Class *clazz) {
 
   StreamInterface *stream = (StreamInterface *) clazz->interface;
-  stream->capabilities = capabilities;
   stream->close = closeStream;
   stream->flush = flushStream;
   stream->read = readStream;
-  stream->seek = seek;
+  stream->seek = seekStream;
   stream->tell = tellStream;
   stream->write = writeStream;
 
-  ((FileStreamInterface *) clazz->interface)->fileStreamWithPath = fileStreamWithPath;
-  ((FileStreamInterface *) clazz->interface)->initWithFile = initWithFile;
-  ((FileStreamInterface *) clazz->interface)->initWithPath = initWithPath;
+  FileStreamInterface *fileStream = (FileStreamInterface *) clazz->interface;
+  fileStream->initWithFile = initWithFile;
+  fileStream->initWithPath = initWithPath;
 }
 
 /**

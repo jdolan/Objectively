@@ -29,23 +29,108 @@ typedef enum {
 } StreamCapability;
 
 struct Stream {
+
+  /**
+   * @brief The superclass.
+   */
   Object object;
+
+  /**
+   * @brief The interface type.
+   * @protected
+   */
   StreamInterface *interface[0];
+
+  /**
+   * @brief The capabilities supported by this stream.
+   */
   uint32_t capabilities;
+
+  /**
+   * @brief The result of the most recent stream operation.
+   */
   StreamStatus status;
 };
 
 struct StreamInterface {
+
+  /**
+   * @brief The superclass interface.
+   */
   ObjectInterface objectInterface;
 
-  uint32_t (*capabilities)(const Stream *self);
+  /**
+   * @fn void Stream::close(Stream *self)
+   * @brief Closes this stream.
+   * @param self The Stream.
+   * @remarks Closing a stream is idempotent. Subsequent operations report
+   * `StreamStatusClosed`.
+   * @memberof Stream
+   */
   void (*close)(Stream *self);
+
+  /**
+   * @fn bool Stream::flush(Stream *self)
+   * @brief Flushes buffered output.
+   * @param self The Stream.
+   * @return `true` on success, or `false` on error.
+   * @memberof Stream
+   */
   bool (*flush)(Stream *self);
+
+  /**
+   * @fn Stream *Stream::init(Stream *self)
+   * @brief Initializes this Stream.
+   * @param self The Stream.
+   * @return The initialized Stream, or `NULL` on error.
+   * @memberof Stream
+   */
   Stream *(*init)(Stream *self);
+
+  /**
+   * @fn size_t Stream::read(Stream *self, void *bytes, size_t length)
+   * @brief Reads up to `length` bytes from this stream.
+   * @param self The Stream.
+   * @param bytes The destination buffer.
+   * @param length The maximum number of bytes to read.
+   * @return The number of bytes read.
+   * @remarks A short or zero transfer must be interpreted with `status`.
+   * Implementations may block until data is available.
+   * @memberof Stream
+   */
   size_t (*read)(Stream *self, void *bytes, size_t length);
-  StreamStatus (*status)(const Stream *self);
+
+  /**
+   * @fn bool Stream::seek(Stream *self, int64_t offset, int whence)
+   * @brief Moves the stream position.
+   * @param self The Stream.
+   * @param offset The signed byte offset.
+   * @param whence One of `SEEK_SET`, `SEEK_CUR`, or `SEEK_END`.
+   * @return `true` on success, or `false` on error.
+   * @memberof Stream
+   */
   bool (*seek)(Stream *self, int64_t offset, int whence);
+
+  /**
+   * @fn int64_t Stream::tell(const Stream *self)
+   * @brief Returns the current stream position.
+   * @param self The Stream.
+   * @return The byte position, or `-1` on error.
+   * @memberof Stream
+   */
   int64_t (*tell)(const Stream *self);
+
+  /**
+   * @fn size_t Stream::write(Stream *self, const void *bytes, size_t length)
+   * @brief Writes up to `length` bytes to this stream.
+   * @param self The Stream.
+   * @param bytes The source buffer.
+   * @param length The number of bytes to write.
+   * @return The number of bytes written.
+   * @remarks A short or zero transfer must be interpreted with `status`.
+   * Implementations may block until space is available.
+   * @memberof Stream
+   */
   size_t (*write)(Stream *self, const void *bytes, size_t length);
 };
 

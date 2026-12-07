@@ -195,7 +195,7 @@ static Data *initWithContentsOfFile(Data *self, const char *path) {
 
   assert(path);
 
-  FileStream *stream = $(alloc(FileStream), initWithPath, path, "rb");
+  FileStream *stream = $(alloc(FileStream), initWithPath, path, FileReadable);
   if (stream) {
     self = $(self, initWithStream, (Stream *) stream);
     release(stream);
@@ -213,7 +213,7 @@ static Data *initWithStream(Data *self, Stream *stream) {
 
   assert(stream);
 
-  if (!($(stream, capabilities) & StreamReadable)) {
+  if (!(stream->capabilities & StreamReadable)) {
     return release(self);
   }
 
@@ -228,7 +228,7 @@ static Data *initWithStream(Data *self, Stream *stream) {
       }
 
       if (length < sizeof(bytes)) {
-        const StreamStatus status = $(stream, status);
+        const StreamStatus status = stream->status;
         if (status == StreamStatusEOF) {
           break;
         }
@@ -264,7 +264,8 @@ static bool writeToFile(const Data *self, const char *path) {
 
   assert(path);
 
-  FileStream *stream = $(alloc(FileStream), initWithPath, path, "wb");
+  FileStream *stream = $(alloc(FileStream), initWithPath, path,
+                         FileWritable | FileCreate | FileTruncate);
   if (stream) {
     const bool success = $(self, writeToStream, (Stream *) stream);
     release(stream);
@@ -282,7 +283,7 @@ static bool writeToStream(const Data *self, Stream *stream) {
 
   assert(stream);
 
-  if (!($(stream, capabilities) & StreamWritable)) {
+  if (!(stream->capabilities & StreamWritable)) {
     return false;
   }
 

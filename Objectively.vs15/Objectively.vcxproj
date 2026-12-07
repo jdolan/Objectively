@@ -30,6 +30,7 @@
     <ClInclude Include="..\Sources\Objectively\Dictionary.h" />
     <ClInclude Include="..\Sources\Objectively\Enum.h" />
     <ClInclude Include="..\Sources\Objectively\Error.h" />
+    <ClInclude Include="..\Sources\Objectively\File.h" />
     <ClInclude Include="..\Sources\Objectively\FileStream.h" />
     <ClInclude Include="..\Sources\Objectively\Hash.h" />
     <ClInclude Include="..\Sources\Objectively\HashTable.h" />
@@ -94,6 +95,7 @@
     <ClCompile Include="..\Sources\Objectively\Dictionary.c" />
     <ClCompile Include="..\Sources\Objectively\Enum.c" />
     <ClCompile Include="..\Sources\Objectively\Error.c" />
+    <ClCompile Include="..\Sources\Objectively\File.c" />
     <ClCompile Include="..\Sources\Objectively\FileStream.c" />
     <ClCompile Include="..\Sources\Objectively\Hash.c" />
     <ClCompile Include="..\Sources\Objectively\HashTable.c" />

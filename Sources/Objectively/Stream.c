@@ -25,14 +25,6 @@ static void dealloc(Object *self) {
 #pragma mark - Stream
 
 /**
- * @fn uint32_t Stream::capabilities(const Stream *self)
- * @memberof Stream
- */
-static uint32_t capabilities(const Stream *self) {
-  return self->capabilities;
-}
-
-/**
  * @fn void Stream::close(Stream *self)
  * @memberof Stream
  */
@@ -75,14 +67,6 @@ static size_t readStream(Stream *self, void *bytes, size_t length) {
 
   self->status = StreamStatusError;
   return 0;
-}
-
-/**
- * @fn StreamStatus Stream::status(const Stream *self)
- * @memberof Stream
- */
-static StreamStatus status(const Stream *self) {
-  return self->status;
 }
 
 /**
@@ -130,12 +114,10 @@ static void initialize(Class *clazz) {
 
   ((ObjectInterface *) clazz->interface)->dealloc = dealloc;
 
-  ((StreamInterface *) clazz->interface)->capabilities = capabilities;
   ((StreamInterface *) clazz->interface)->close = closeStream;
   ((StreamInterface *) clazz->interface)->flush = flushStream;
   ((StreamInterface *) clazz->interface)->init = init;
   ((StreamInterface *) clazz->interface)->read = readStream;
-  ((StreamInterface *) clazz->interface)->status = status;
   ((StreamInterface *) clazz->interface)->seek = seekStream;
   ((StreamInterface *) clazz->interface)->tell = tellStream;
   ((StreamInterface *) clazz->interface)->write = writeStream;
