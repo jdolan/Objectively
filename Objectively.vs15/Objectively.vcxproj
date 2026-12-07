@@ -51,6 +51,7 @@
     <ClInclude Include="..\Sources\Objectively\OperationQueue.h" />
     <ClInclude Include="..\Sources\Objectively\Pointer.h" />
     <ClInclude Include="..\Sources\Objectively\PointerArray.h" />
+    <ClInclude Include="..\Sources\Objectively\Pipe.h" />
     <ClInclude Include="..\Sources\Objectively\PipeStream.h" />
     <ClInclude Include="..\Sources\Objectively\Process.h" />
     <ClInclude Include="..\Sources\Objectively\Regexp.h" />
@@ -115,6 +116,7 @@
     <ClCompile Include="..\Sources\Objectively\OperationQueue.c" />
     <ClCompile Include="..\Sources\Objectively\Pointer.c" />
     <ClCompile Include="..\Sources\Objectively\PointerArray.c" />
+    <ClCompile Include="..\Sources\Objectively\Pipe.c" />
     <ClCompile Include="..\Sources\Objectively\PipeStream.c" />
     <ClCompile Include="..\Sources\Objectively\Process.c" />
     <ClCompile Include="..\Sources\Objectively\Regexp.c" />

@@ -120,6 +120,9 @@
     <ClInclude Include="..\Sources\Objectively\PointerArray.h">
       <Filter>Sources\Objectively</Filter>
     </ClInclude>
+    <ClInclude Include="..\Sources\Objectively\Pipe.h">
+      <Filter>Sources\Objectively</Filter>
+    </ClInclude>
     <ClInclude Include="..\Sources\Objectively\PipeStream.h">
       <Filter>Sources\Objectively</Filter>
     </ClInclude>
@@ -303,6 +306,9 @@
       <Filter>Sources\Objectively</Filter>
     </ClCompile>
     <ClCompile Include="..\Sources\Objectively\PointerArray.c">
+      <Filter>Sources\Objectively</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Sources\Objectively\Pipe.c">
       <Filter>Sources\Objectively</Filter>
     </ClCompile>
     <ClCompile Include="..\Sources\Objectively\PipeStream.c">
