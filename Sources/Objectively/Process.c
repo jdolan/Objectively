@@ -27,6 +27,7 @@
  #include <Windows.h>
 #elif !defined(TARGET_OS_IPHONE) || !TARGET_OS_IPHONE
  #include <fcntl.h>
+ #include <pthread.h>
  #include <signal.h>
  #include <sys/wait.h>
  #include <unistd.h>
@@ -41,6 +42,10 @@ typedef struct {
   pid_t process;
 #endif
 } ProcessData;
+
+#if !defined(_WIN32) && (!defined(TARGET_OS_IPHONE) || !TARGET_OS_IPHONE)
+static pthread_mutex_t launchMutex = PTHREAD_MUTEX_INITIALIZER;
+#endif
 
 static void freeArguments(char **args) {
 
@@ -158,9 +163,9 @@ static void closePipes(ProcessPipes *pipes) {
 
 static bool createPipes(ProcessPipes *pipes) {
 
-  pipes->input = $(alloc(Pipe), init, false, true);
-  pipes->output = $(alloc(Pipe), init, true, false);
-  pipes->error = $(alloc(Pipe), init, true, false);
+  pipes->input = $(alloc(Pipe), init, true, true);
+  pipes->output = $(alloc(Pipe), init, true, true);
+  pipes->error = $(alloc(Pipe), init, true, true);
   if (!pipes->input || !pipes->output || !pipes->error) {
     closePipes(pipes);
     return false;
@@ -209,21 +214,72 @@ static int duplicateStandard(int fd) {
   return duplicate;
 }
 
-static void closeChildPipes(const ProcessPipes *pipes) {
-  $(pipes->input, close);
-  $(pipes->output, close);
-  $(pipes->error, close);
+static bool createErrorPipe(int descriptors[2]) {
+
+  if (pipe(descriptors) != 0) {
+    return false;
+  }
+
+  for (size_t i = 0; i < 2; i++) {
+    const int flags = fcntl(descriptors[i], F_GETFD);
+    if (flags == -1 ||
+        fcntl(descriptors[i], F_SETFD, flags | FD_CLOEXEC) == -1) {
+      close(descriptors[0]);
+      close(descriptors[1]);
+      return false;
+    }
+  }
+
+  for (size_t i = 0; i < 2; i++) {
+    if (descriptors[i] <= STDERR_FILENO) {
+      const int duplicate = duplicateStandard(descriptors[i]);
+      close(descriptors[i]);
+      if (duplicate == -1) {
+        close(descriptors[0]);
+        close(descriptors[1]);
+        return false;
+      }
+      descriptors[i] = duplicate;
+    }
+  }
+
+  return true;
 }
 
-static void exec(const ProcessPipes *pipes, char * const *args) {
+static void closeChildPipes(const ProcessPipes *pipes) {
+
+  const int descriptors[] = {
+    (int) pipes->input->read->handle,
+    (int) pipes->input->write->handle,
+    (int) pipes->output->read->handle,
+    (int) pipes->output->write->handle,
+    (int) pipes->error->read->handle,
+    (int) pipes->error->write->handle,
+  };
+  for (size_t i = 0; i < sizeof(descriptors) / sizeof(*descriptors); i++) {
+    if (descriptors[i] > STDERR_FILENO) {
+      close(descriptors[i]);
+    }
+  }
+}
+
+static void exec(const ProcessPipes *pipes, int errorPipeFd,
+                 char * const *args) {
 
   const int input = duplicateStandard((int) pipes->input->read->handle);
   const int output = duplicateStandard((int) pipes->output->write->handle);
   const int error = duplicateStandard((int) pipes->error->write->handle);
-  if (input == -1 || output == -1 || error == -1 ||
-      dup2(input, STDIN_FILENO) == -1 ||
+
+  if (input == -1 || output == -1 || error == -1) {
+    const int errorCode = errno;
+    write(errorPipeFd, &errorCode, sizeof(errorCode));
+    _exit(127);
+  }
+  if (dup2(input, STDIN_FILENO) == -1 ||
       dup2(output, STDOUT_FILENO) == -1 ||
       dup2(error, STDERR_FILENO) == -1) {
+    const int errorCode = errno;
+    write(errorPipeFd, &errorCode, sizeof(errorCode));
     _exit(127);
   }
 
@@ -239,6 +295,8 @@ static void exec(const ProcessPipes *pipes, char * const *args) {
   }
 
   execvp(args[0], args);
+  const int errorCode = errno;
+  write(errorPipeFd, &errorCode, sizeof(errorCode));
   _exit(127);
 }
 
@@ -394,7 +452,9 @@ static bool terminate(Process *self, bool force) {
   }
 
 #if defined(_WIN32)
-  (void) force;
+  if (!force) {
+    return false;
+  }
   return TerminateProcess(((ProcessData *) self->data)->process.hProcess, 1) != 0;
 #elif !defined(TARGET_OS_IPHONE) || !TARGET_OS_IPHONE
   return kill(((ProcessData *) self->data)->process, force ? SIGKILL : SIGTERM) == 0;
@@ -507,25 +567,74 @@ static bool spawn(Process *self) {
   closePipes(&pipes);
 #elif !defined(TARGET_OS_IPHONE) || !TARGET_OS_IPHONE
   ProcessPipes pipes = { 0 };
+  if (pthread_mutex_lock(&launchMutex) != 0) {
+    return false;
+  }
   if (!createPipes(&pipes)) {
+    pthread_mutex_unlock(&launchMutex);
+    return false;
+  }
+
+  int errorPipe[2];
+  if (!createErrorPipe(errorPipe)) {
+    pthread_mutex_unlock(&launchMutex);
+    closePipes(&pipes);
     return false;
   }
 
   ProcessData *data = calloc(1, sizeof(*data));
   if (!data) {
+    pthread_mutex_unlock(&launchMutex);
+    close(errorPipe[0]);
+    close(errorPipe[1]);
     closePipes(&pipes);
     return false;
   }
 
   const pid_t process = fork();
   if (process < 0) {
+    pthread_mutex_unlock(&launchMutex);
     free(data);
+    close(errorPipe[0]);
+    close(errorPipe[1]);
     closePipes(&pipes);
     return false;
   }
 
   if (process == 0) {
-    exec(&pipes, self->args);
+    close(errorPipe[0]);
+    exec(&pipes, errorPipe[1], self->args);
+  }
+
+  pthread_mutex_unlock(&launchMutex);
+  close(errorPipe[1]);
+  int childError = 0;
+  size_t errorLength = 0;
+  bool errorReading = true;
+  while (errorLength < sizeof(int)) {
+    const ssize_t count = read(errorPipe[0], (char *) &childError + errorLength,
+                                sizeof(int) - errorLength);
+    if (count < 0 && errno == EINTR) {
+      continue;
+    }
+    if (count < 0) {
+      errorReading = false;
+      break;
+    }
+    if (count <= 0) {
+      break;
+    }
+    errorLength += (size_t) count;
+  }
+  close(errorPipe[0]);
+
+  if (!errorReading || errorLength != 0) {
+    int status;
+    while (waitpid(process, &status, 0) < 0 && errno == EINTR) {
+    }
+    free(data);
+    closePipes(&pipes);
+    return false;
   }
 
   $(pipes.input, closeRead);

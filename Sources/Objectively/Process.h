@@ -125,6 +125,8 @@ struct ProcessInterface {
    * @brief Terminates the child.
    * @param self The Process.
    * @param force If true, terminate immediately; otherwise request graceful termination.
+   * @remarks Windows does not provide a graceful termination request through
+   * this interface, so `false` returns `false` without terminating the child.
    * @return `true` if the termination request was sent, otherwise `false`.
    * @memberof Process
    */
@@ -138,6 +140,9 @@ struct ProcessInterface {
    * while it is still running.
    * @param exitCode Receives the exit code when non-NULL and the child has exited.
    * @return `true` when the child has exited and has been reaped, otherwise `false`.
+   * @remarks A non-blocking wait returns `false` while the child is still
+   * running or when the operating system reports a wait error. Once reaped,
+   * subsequent calls return `true` and may return the stored exit code.
    * @memberof Process
    */
   bool (*wait)(Process *self, bool block, int *exitCode);

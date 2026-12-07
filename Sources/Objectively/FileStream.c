@@ -17,6 +17,15 @@
 #pragma mark - FileStream
 
 /**
+ * @see Object::copy(const Object *)
+ */
+static Object *copy(const Object *self) {
+
+  (void) self;
+  return NULL;
+}
+
+/**
  * @fn void FileStream::close(Stream *self)
  * @memberof FileStream
  */
@@ -188,6 +197,9 @@ static size_t writeStream(Stream *self, const void *bytes, size_t length) {
  * @see Class::initialize(Class *)
  */
 static void initialize(Class *clazz) {
+
+  ObjectInterface *object = (ObjectInterface *) clazz->interface;
+  object->copy = copy;
 
   StreamInterface *stream = (StreamInterface *) clazz->interface;
   stream->close = closeStream;

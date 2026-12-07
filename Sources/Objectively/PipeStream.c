@@ -12,9 +12,63 @@
 
 #include "PipeStream.h"
 
+#if !defined(_WIN32)
+ #include <pthread.h>
+ #include <signal.h>
+#endif
+
 #define _Class _PipeStream
 
 #pragma mark - PipeStream
+
+/**
+ * @see Object::copy(const Object *)
+ */
+static Object *copy(const Object *self) {
+
+  (void) self;
+  return NULL;
+}
+
+static ssize_t writePipe(File *file, const void *bytes, size_t length) {
+#if defined(_WIN32)
+  return $(file, write, bytes, length);
+#else
+  sigset_t signalSet;
+  sigset_t oldSignalSet;
+  sigset_t pendingBefore;
+  sigset_t pendingSignals;
+  sigemptyset(&signalSet);
+  sigaddset(&signalSet, SIGPIPE);
+
+  const int blocked = pthread_sigmask(SIG_BLOCK, &signalSet, &oldSignalSet);
+  if (blocked != 0) {
+    errno = blocked;
+    return -1;
+  }
+
+  const bool wasBlocked = sigismember(&oldSignalSet, SIGPIPE) == 1;
+  const bool wasPending = sigpending(&pendingBefore) == 0 &&
+                          sigismember(&pendingBefore, SIGPIPE) == 1;
+  const ssize_t count = $(file, write, bytes, length);
+  const int savedErrno = errno;
+
+  if (count < 0 && savedErrno == EPIPE && !wasBlocked && !wasPending &&
+      sigpending(&pendingSignals) == 0 &&
+      sigismember(&pendingSignals, SIGPIPE) == 1) {
+    int signalNumber;
+    sigwait(&signalSet, &signalNumber);
+  }
+
+  const int restored = pthread_sigmask(SIG_SETMASK, &oldSignalSet, NULL);
+  if (restored != 0) {
+    errno = restored;
+    return -1;
+  }
+  errno = savedErrno;
+  return count;
+#endif
+}
 
 /**
  * @fn void PipeStream::close(Stream *self)
@@ -115,7 +169,7 @@ static size_t writeStream(Stream *self, const void *bytes, size_t length) {
 
   ssize_t count;
   do {
-    count = $(this->file, write, bytes, length);
+    count = writePipe(this->file, bytes, length);
   } while (count < 0 && errno == EINTR);
   if (count >= 0) {
     self->status = count == (ssize_t) length ? StreamStatusReady : StreamStatusNotReady;
@@ -134,6 +188,9 @@ static size_t writeStream(Stream *self, const void *bytes, size_t length) {
  * @see Class::initialize(Class *)
  */
 static void initialize(Class *clazz) {
+
+  ObjectInterface *object = (ObjectInterface *) clazz->interface;
+  object->copy = copy;
 
   StreamInterface *stream = (StreamInterface *) clazz->interface;
   stream->close = closeStream;

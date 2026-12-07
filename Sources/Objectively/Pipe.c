@@ -13,6 +13,7 @@
  #include <Windows.h>
  typedef HANDLE PipeHandle;
 #else
+ #include <fcntl.h>
  #include <unistd.h>
  typedef int PipeHandle;
 #endif
@@ -30,6 +31,22 @@ static void closeHandle(PipeHandle handle) {
   if (handle != -1) {
     close(handle);
   }
+#endif
+}
+
+static bool setCloseOnExec(PipeHandle handle, bool closeOnExec) {
+#if defined(_WIN32)
+  (void) handle;
+  (void) closeOnExec;
+  return true;
+#else
+  const int flags = fcntl(handle, F_GETFD);
+  if (flags == -1) {
+    return false;
+  }
+
+  const int updated = closeOnExec ? flags | FD_CLOEXEC : flags & ~FD_CLOEXEC;
+  return fcntl(handle, F_SETFD, updated) != -1;
 #endif
 }
 
@@ -122,6 +139,12 @@ static Pipe *init(Pipe *self, bool readCloseOnExec, bool writeCloseOnExec) {
   PipeHandle readHandle;
   PipeHandle writeHandle;
   if (!createPipe(&readHandle, &writeHandle)) {
+    return release(self);
+  }
+  if (!setCloseOnExec(readHandle, readCloseOnExec) ||
+      !setCloseOnExec(writeHandle, writeCloseOnExec)) {
+    closeHandle(readHandle);
+    closeHandle(writeHandle);
     return release(self);
   }
 

@@ -28,7 +28,8 @@ START_TEST(process_pipes) {
 
   Array *processArguments = $(process, arguments);
   ck_assert_ptr_ne(NULL, processArguments);
-  ck_assert_int_eq(1, processArguments->count);
+  ck_assert_int_eq((sizeof(arguments) / sizeof(*arguments)) - 1,
+                   processArguments->count);
   String *firstArgument = $(processArguments, objectAtIndex, 0);
   ck_assert_str_eq(arguments[0], firstArgument->chars);
   release(processArguments);
@@ -76,6 +77,17 @@ START_TEST(process_exit_code) {
   release(process);
 } END_TEST
 
+START_TEST(process_launch_failure) {
+
+#if defined(_WIN32)
+  const char *arguments[] = { "Objectively_Process_Does_Not_Exist_6C6A", NULL };
+#else
+  const char *arguments[] = { "/Objectively_Process_Does_Not_Exist_6C6A", NULL };
+#endif
+  Process *process = $(alloc(Process), initWithArguments, arguments);
+  ck_assert_ptr_eq(NULL, process);
+} END_TEST
+
 START_TEST(process_kill) {
 
 #if defined(_WIN32)
@@ -91,6 +103,10 @@ START_TEST(process_kill) {
   int exitCode = -1;
   ck_assert($(process, wait, true, &exitCode));
   ck_assert(exitCode != 0);
+
+  ck_assert_int_eq(0, $(process->input, write, "x", 1));
+  ck_assert_int_eq(StreamStatusError, process->input->status);
+
   release(process);
 } END_TEST
 
@@ -133,6 +149,7 @@ int main(void) {
   TCase *tcase = tcase_create("Process");
   tcase_add_test(tcase, process_pipes);
   tcase_add_test(tcase, process_exit_code);
+  tcase_add_test(tcase, process_launch_failure);
   tcase_add_test(tcase, process_kill);
   tcase_add_test(tcase, process_closes_inherited_pipes);
 

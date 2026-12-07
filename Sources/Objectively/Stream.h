@@ -15,10 +15,30 @@ typedef struct Stream Stream;
 typedef struct StreamInterface StreamInterface;
 
 typedef enum {
+  /**
+   * @brief The most recent operation completed normally.
+   */
   StreamStatusReady,
+
+  /**
+   * @brief A read reached the end of the stream.
+   */
   StreamStatusEOF,
+
+  /**
+   * @brief The most recent operation failed.
+   */
   StreamStatusError,
+
+  /**
+   * @brief The operation transferred fewer bytes than requested because the
+   * stream could not complete it immediately.
+   */
   StreamStatusNotReady,
+
+  /**
+   * @brief The stream has been closed or has no usable endpoint.
+   */
   StreamStatusClosed,
 } StreamStatus;
 
@@ -48,6 +68,11 @@ struct Stream {
 
   /**
    * @brief The result of the most recent stream operation.
+   * @details A zero or short transfer is meaningful only together with this
+   * status. `StreamStatusEOF` identifies end of input,
+   * `StreamStatusError` identifies an I/O failure, `StreamStatusNotReady`
+   * identifies an incomplete non-blocking transfer, and
+   * `StreamStatusClosed` identifies a closed stream.
    */
   StreamStatus status;
 };
@@ -95,7 +120,9 @@ struct StreamInterface {
    * @param length The maximum number of bytes to read.
    * @return The number of bytes read.
    * @remarks A short or zero transfer must be interpreted with `status`.
-   * Implementations may block until data is available.
+   * Implementations may block until data is available; non-blocking
+   * implementations report an incomplete transfer with
+   * `StreamStatusNotReady`.
    * @memberof Stream
    */
   size_t (*read)(Stream *self, void *bytes, size_t length);
@@ -128,7 +155,9 @@ struct StreamInterface {
    * @param length The number of bytes to write.
    * @return The number of bytes written.
    * @remarks A short or zero transfer must be interpreted with `status`.
-   * Implementations may block until space is available.
+   * Implementations may block until space is available; non-blocking
+   * implementations report an incomplete transfer with
+   * `StreamStatusNotReady`.
    * @memberof Stream
    */
   size_t (*write)(Stream *self, const void *bytes, size_t length);

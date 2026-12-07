@@ -82,12 +82,14 @@ static bool isSeekableHandle(intptr_t handle) {
 
 static bool isValidMode(FileMode mode) {
 
-  const FileMode known = FileReadable | FileWritable | FileAppend | FileCreate | FileTruncate;
-  const FileMode access = FileReadable | FileWritable;
-  const FileMode opening = FileAppend | FileCreate | FileTruncate;
+  const unsigned known = FileReadable | FileWritable | FileAppend |
+                         FileCreate | FileTruncate;
+  const unsigned access = FileReadable | FileWritable;
+  const unsigned opening = FileAppend | FileCreate | FileTruncate;
+  const unsigned value = (unsigned) mode;
 
-  return (mode & access) && !(mode & ~known) &&
-         (!(mode & opening) || (mode & FileWritable));
+  return (value & access) && !(value & ~known) &&
+         (!(value & opening) || (value & FileWritable));
 }
 
 #if defined(_WIN32)
@@ -191,6 +193,12 @@ static void closeFile(File *self) {
  */
 static File *initWithHandle(File *self, intptr_t handle, FileMode mode, bool closeOnExec) {
 
+  self->handle = invalidHandle();
+  self->append = false;
+  self->readable = false;
+  self->seekable = false;
+  self->writable = false;
+
   if (!isOpenHandle(handle) || !isValidMode(mode) ||
       (mode & (FileCreate | FileTruncate))) {
     closeHandle(handle);
@@ -208,6 +216,14 @@ static File *initWithHandle(File *self, intptr_t handle, FileMode mode, bool clo
   self->readable = mode & FileReadable;
   self->seekable = isSeekableHandle(handle);
   self->writable = mode & FileWritable;
+#if !defined(_WIN32)
+  if (self->append) {
+    const int flags = fcntl((int) self->handle, F_GETFL);
+    if (flags == -1 || fcntl((int) self->handle, F_SETFL, flags | O_APPEND) == -1) {
+      return release(self);
+    }
+  }
+#endif
   if (closeOnExec && !setCloseOnExec(self)) {
     return release(self);
   }
@@ -223,6 +239,11 @@ static File *initWithHandle(File *self, intptr_t handle, FileMode mode, bool clo
 static File *initWithPath(File *self, const char *path, FileMode mode) {
 
   assert(path);
+  self->handle = invalidHandle();
+  self->append = false;
+  self->readable = false;
+  self->seekable = false;
+  self->writable = false;
 
   if (!isValidMode(mode)) {
     return release(self);
@@ -233,7 +254,9 @@ static File *initWithPath(File *self, const char *path, FileMode mode) {
     return release(self);
   }
 
-  return $(self, initWithHandle, handle, mode & (FileReadable | FileWritable | FileAppend), true);
+  return $(self, initWithHandle, handle,
+           (FileMode) (mode & (FileReadable | FileWritable | FileAppend)),
+           true);
 }
 
 /**
