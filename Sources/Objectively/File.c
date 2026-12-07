@@ -320,7 +320,7 @@ static bool seekFile(File *self, int64_t offset, int whence) {
  * @fn int64_t File::tell(const File *self)
  * @memberof File
  */
-static int64_t tell(const File *self) {
+static int64_t tellFile(const File *self) {
 
   if (!$(self, isSeekable)) {
     errno = ESPIPE;
@@ -392,7 +392,7 @@ static void initialize(Class *clazz) {
   file->isWritable = isWritable;
   file->read = readFile;
   file->seek = seekFile;
-  file->tell = tell;
+  file->tell = tellFile;
   file->write = writeFile;
 }
 
