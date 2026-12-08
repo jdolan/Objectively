@@ -125,7 +125,9 @@ static size_t readStream(Stream *self, void *bytes, size_t length) {
     return 0;
   }
 
-  self->status = StreamStatusError;
+  self->status = errno == EAGAIN || errno == EWOULDBLOCK
+    ? StreamStatusNotReady
+    : StreamStatusError;
   return 0;
 }
 
@@ -187,7 +189,9 @@ static size_t writeStream(Stream *self, const void *bytes, size_t length) {
     return (size_t) count;
   }
 
-  self->status = StreamStatusError;
+  self->status = errno == EAGAIN || errno == EWOULDBLOCK
+    ? StreamStatusNotReady
+    : StreamStatusError;
   return 0;
 }
 

@@ -95,23 +95,24 @@ static Pipe *init(Pipe *self, bool readCloseOnExec, bool writeCloseOnExec) {
   if (self) {
 
     FileHandle r, w;
-    if (createPipe(&r, &w)) {
-
-      FileDescriptor *read = $(alloc(FileDescriptor), initWithHandle, r, readCloseOnExec);
-      assert(read);
-
-      FileDescriptor *write = $(alloc(FileDescriptor), initWithHandle, w, writeCloseOnExec);
-      assert(write);
-
-      self->read = $(alloc(File), initWithDescriptor, read, FileReadable);
-      assert(self->read);
-
-      self->write = $(alloc(File), initWithDescriptor, write, FileWritable);
-      assert(self->write);
-
-      release(read);
-      release(write);
+    if (!createPipe(&r, &w)) {
+      return release(self);
     }
+
+    FileDescriptor *read = $(alloc(FileDescriptor), initWithHandle, r, readCloseOnExec);
+    assert(read);
+
+    FileDescriptor *write = $(alloc(FileDescriptor), initWithHandle, w, writeCloseOnExec);
+    assert(write);
+
+    self->read = $(alloc(File), initWithDescriptor, read, FileReadable);
+    assert(self->read);
+
+    self->write = $(alloc(File), initWithDescriptor, write, FileWritable);
+    assert(self->write);
+
+    release(read);
+    release(write);
   }
 
   return self;

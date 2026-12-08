@@ -56,7 +56,7 @@ static FileHandle openPath(const char *path, FileMode mode) {
     access |= GENERIC_READ;
   }
   if (mode & FileWritable) {
-    access |= GENERIC_WRITE;
+    access |= mode & FileAppend ? FILE_APPEND_DATA : GENERIC_WRITE;
   }
 
   DWORD creation = OPEN_EXISTING;
@@ -328,15 +328,6 @@ static ssize_t writeFile(File *self, const void *bytes, size_t length) {
   }
 
 #if defined(_WIN32)
-  if (self->append) {
-    LARGE_INTEGER zero = { .QuadPart = 0 };
-    if (!SetFilePointerEx(self->descriptor->handle,
-                          zero, NULL, FILE_END)) {
-      errno = EIO;
-      return -1;
-    }
-  }
-
   const DWORD requested = length > UINT32_MAX ? UINT32_MAX : (DWORD) length;
   DWORD count = 0;
   if (WriteFile(self->descriptor->handle, bytes, requested, &count, NULL)) {
