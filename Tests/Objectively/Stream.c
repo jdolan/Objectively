@@ -13,6 +13,14 @@
 
 #include "Objectively.h"
 
+START_TEST(streamCopy) {
+
+  Stream *stream = $(alloc(Stream), init);
+  ck_assert_ptr_ne(NULL, stream);
+  ck_assert_ptr_eq(NULL, $((Object *) stream, copy));
+  release(stream);
+} END_TEST
+
 START_TEST(fileStream) {
 
   const char *path = "Objectively_Stream.test";
@@ -132,6 +140,7 @@ START_TEST(pipe) {
 int main(void) {
 
   TCase *tcase = tcase_create("Stream");
+  tcase_add_test(tcase, streamCopy);
   tcase_add_test(tcase, fileStream);
   tcase_add_test(tcase, fileDescriptor);
   tcase_add_test(tcase, file);

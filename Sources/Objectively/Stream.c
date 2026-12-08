@@ -14,11 +14,19 @@
 #pragma mark - Object
 
 /**
+ * @see Object::copy(const Object *)
+ */
+static Object *copy(const Object *self) {
+  return NULL;
+}
+
+/**
  * @see Object::dealloc(Object *)
  */
 static void dealloc(Object *self) {
 
   $((Stream *) self, close);
+
   super(Object, self, dealloc);
 }
 
@@ -112,15 +120,18 @@ static size_t writeStream(Stream *self, const void *bytes, size_t length) {
  */
 static void initialize(Class *clazz) {
 
-  ((ObjectInterface *) clazz->interface)->dealloc = dealloc;
+  ObjectInterface *object = (ObjectInterface *) clazz->interface;
+  object->copy = copy;
+  object->dealloc = dealloc;
 
-  ((StreamInterface *) clazz->interface)->close = closeStream;
-  ((StreamInterface *) clazz->interface)->flush = flushStream;
-  ((StreamInterface *) clazz->interface)->init = init;
-  ((StreamInterface *) clazz->interface)->read = readStream;
-  ((StreamInterface *) clazz->interface)->seek = seekStream;
-  ((StreamInterface *) clazz->interface)->tell = tellStream;
-  ((StreamInterface *) clazz->interface)->write = writeStream;
+  StreamInterface *stream = (StreamInterface *) clazz->interface;
+  stream->close = closeStream;
+  stream->flush = flushStream;
+  stream->init = init;
+  stream->read = readStream;
+  stream->seek = seekStream;
+  stream->tell = tellStream;
+  stream->write = writeStream;
 }
 
 /**
