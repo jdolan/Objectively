@@ -147,8 +147,6 @@ static bool appendArgument(char *commandLine, size_t capacity, size_t *length,
   return !quote || appendBytes(commandLine, capacity, length, "\"", 1);
 }
 
-#if defined(_WIN32)
-
 typedef struct {
   Pipe *input;
   Pipe *output;
@@ -160,6 +158,8 @@ static void closePipes(ProcessPipes *pipes) {
   pipes->output = release(pipes->output);
   pipes->error = release(pipes->error);
 }
+
+#if defined(_WIN32)
 
 static bool createPipes(ProcessPipes *pipes) {
 
@@ -176,18 +176,6 @@ static bool createPipes(ProcessPipes *pipes) {
 
 #elif !defined(TARGET_OS_IPHONE) || !TARGET_OS_IPHONE
 
-typedef struct {
-  Pipe *input;
-  Pipe *output;
-  Pipe *error;
-} ProcessPipes;
-
-static void closePipes(ProcessPipes *pipes) {
-  pipes->input = release(pipes->input);
-  pipes->output = release(pipes->output);
-  pipes->error = release(pipes->error);
-}
-
 static bool createPipes(ProcessPipes *pipes) {
 
   pipes->input = $(alloc(Pipe), init, true, true);
@@ -201,9 +189,9 @@ static bool createPipes(ProcessPipes *pipes) {
   return true;
 }
 
-static FileHandle duplicateStandard(FileHandle fd) {
+static FileHandle duplicateStandard(FileHandle handle) {
 
-  const FileHandle duplicate = fcntl(fd, F_DUPFD, STDERR_FILENO + 1);
+  const FileHandle duplicate = fcntl(handle, F_DUPFD, STDERR_FILENO + 1);
   if (duplicate != -1) {
     const int flags = fcntl(duplicate, F_GETFD);
     if (flags == -1 || fcntl(duplicate, F_SETFD, flags | FD_CLOEXEC) == -1) {
@@ -222,8 +210,7 @@ static bool createErrorPipe(FileHandle descriptors[2]) {
 
   for (size_t i = 0; i < 2; i++) {
     const int flags = fcntl(descriptors[i], F_GETFD);
-    if (flags == -1 ||
-        fcntl(descriptors[i], F_SETFD, flags | FD_CLOEXEC) == -1) {
+    if (flags == -1 || fcntl(descriptors[i], F_SETFD, flags | FD_CLOEXEC) == -1) {
       close(descriptors[0]);
       close(descriptors[1]);
       return false;
@@ -263,8 +250,7 @@ static void closeChildPipes(const ProcessPipes *pipes) {
   }
 }
 
-static void exec(const ProcessPipes *pipes, FileHandle errorPipeFd,
-                 char * const *args) {
+static void exec(const ProcessPipes *pipes, FileHandle errorPipeFd, char * const *args) {
 
   const FileHandle input = duplicateStandard(pipes->input->read->descriptor->handle);
   const FileHandle output = duplicateStandard(pipes->output->write->descriptor->handle);

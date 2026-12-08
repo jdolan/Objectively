@@ -264,8 +264,7 @@ static bool writeToFile(const Data *self, const char *path) {
 
   assert(path);
 
-  FileStream *stream = $(alloc(FileStream), initWithPath, path,
-                         FileWritable | FileCreate | FileTruncate);
+  FileStream *stream = $(alloc(FileStream), initWithPath, path, FileWritable | FileCreate | FileTruncate);
   if (stream) {
     const bool success = $(self, writeToStream, (Stream *) stream);
     release(stream);
