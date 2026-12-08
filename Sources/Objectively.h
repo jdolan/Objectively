@@ -40,6 +40,7 @@
 #include <Objectively/Enum.h>
 #include <Objectively/Error.h>
 #include <Objectively/File.h>
+#include <Objectively/FileDescriptor.h>
 #include <Objectively/FileStream.h>
 #include <Objectively/Hash.h>
 #include <Objectively/HashTable.h>

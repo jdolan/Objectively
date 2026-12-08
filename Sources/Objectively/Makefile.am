@@ -18,6 +18,7 @@ pkginclude_HEADERS = \
 	Enum.h \
 	Error.h \
 	File.h \
+	FileDescriptor.h \
 	FileStream.h \
 	Hash.h \
 	HashTable.h \
@@ -79,6 +80,7 @@ libObjectively_la_SOURCES = \
 	Enum.c \
 	Error.c \
 	File.c \
+	FileDescriptor.c \
 	FileStream.c \
 	Hash.c \
 	HashTable.c \

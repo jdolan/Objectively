@@ -9,12 +9,12 @@
 
 #include <assert.h>
 #include <errno.h>
-#include <fcntl.h>
 #include "File.h"
 
 #if defined(_WIN32)
  #include <Windows.h>
 #else
+ #include <fcntl.h>
  #include <unistd.h>
 #endif
 
@@ -22,61 +22,16 @@
 
 #pragma mark - File
 
-static intptr_t invalidHandle(void) {
-#if defined(_WIN32)
-  return 0;
-#else
-  return -1;
-#endif
-}
+static bool isSeekableDescriptor(const FileDescriptor *descriptor) {
 
-static bool isOpenHandle(intptr_t handle) {
-#if defined(_WIN32)
-  return handle != 0 && handle != (intptr_t) -1;
-#else
-  return handle != (intptr_t) -1;
-#endif
-}
-
-static void closeHandle(intptr_t handle) {
-#if defined(_WIN32)
-  if (isOpenHandle(handle)) {
-    CloseHandle((HANDLE) handle);
-  }
-#else
-  if (isOpenHandle(handle)) {
-    close((int) handle);
-  }
-#endif
-}
-
-static bool setCloseOnExec(File *self) {
-
-  if (!isOpenHandle(self->handle)) {
-    errno = EBADF;
+  if (!descriptor || !$(descriptor, isOpen)) {
     return false;
   }
 
 #if defined(_WIN32)
-  return SetHandleInformation((HANDLE) self->handle,
-                              HANDLE_FLAG_INHERIT, 0) != 0;
+  return GetFileType(descriptor->handle) == FILE_TYPE_DISK;
 #else
-  const int flags = fcntl((int) self->handle, F_GETFD);
-  return flags != -1 &&
-         fcntl((int) self->handle, F_SETFD, flags | FD_CLOEXEC) != -1;
-#endif
-}
-
-static bool isSeekableHandle(intptr_t handle) {
-
-  if (!isOpenHandle(handle)) {
-    return false;
-  }
-
-#if defined(_WIN32)
-  return GetFileType((HANDLE) handle) == FILE_TYPE_DISK;
-#else
-  return lseek((int) handle, 0, SEEK_CUR) != (off_t) -1;
+  return lseek(descriptor->handle, 0, SEEK_CUR) != (off_t) -1;
 #endif
 }
 
@@ -94,7 +49,7 @@ static bool isValidMode(FileMode mode) {
 
 #if defined(_WIN32)
 
-static intptr_t openPath(const char *path, FileMode mode) {
+static FileHandle openPath(const char *path, FileMode mode) {
 
   DWORD access = 0;
   if (mode & FileReadable) {
@@ -115,12 +70,12 @@ static intptr_t openPath(const char *path, FileMode mode) {
                                      FILE_SHARE_READ | FILE_SHARE_WRITE |
                                      FILE_SHARE_DELETE, NULL, creation,
                                      FILE_ATTRIBUTE_NORMAL, NULL);
-  return handle == INVALID_HANDLE_VALUE ? invalidHandle() : (intptr_t) handle;
+  return handle == INVALID_HANDLE_VALUE ? NULL : handle;
 }
 
 #else
 
-static intptr_t openPath(const char *path, FileMode mode) {
+static FileHandle openPath(const char *path, FileMode mode) {
 
   int flags;
   if ((mode & (FileReadable | FileWritable)) == (FileReadable | FileWritable)) {
@@ -142,7 +97,7 @@ static intptr_t openPath(const char *path, FileMode mode) {
   }
 
   const int handle = open(path, flags, 0666);
-  return handle == -1 ? invalidHandle() : handle;
+  return handle;
 }
 
 #endif
@@ -178,8 +133,7 @@ static void dealloc(Object *self) {
  */
 static void closeFile(File *self) {
 
-  closeHandle(self->handle);
-  self->handle = invalidHandle();
+  self->descriptor = release(self->descriptor);
   self->append = false;
   self->readable = false;
   self->seekable = false;
@@ -187,46 +141,42 @@ static void closeFile(File *self) {
 }
 
 /**
- * @fn File *File::initWithHandle(File *self, intptr_t handle,
- * FileMode mode, bool closeOnExec)
+ * @fn File *File::initWithDescriptor(File *self,
+ * FileDescriptor *descriptor, FileMode mode)
  * @memberof File
  */
-static File *initWithHandle(File *self, intptr_t handle, FileMode mode, bool closeOnExec) {
+static File *initWithDescriptor(File *self, FileDescriptor *descriptor,
+                                FileMode mode) {
 
-  self->handle = invalidHandle();
+  self->descriptor = NULL;
   self->append = false;
   self->readable = false;
   self->seekable = false;
   self->writable = false;
 
-  if (!isOpenHandle(handle) || !isValidMode(mode) ||
+  if (!descriptor || !$(descriptor, isOpen) || !isValidMode(mode) ||
       (mode & (FileCreate | FileTruncate))) {
-    closeHandle(handle);
     return release(self);
   }
 
   self = (File *) super(Object, self, init);
   if (!self) {
-    closeHandle(handle);
     return NULL;
   }
 
+  self->descriptor = retain(descriptor);
   self->append = mode & FileAppend;
-  self->handle = handle;
   self->readable = mode & FileReadable;
-  self->seekable = isSeekableHandle(handle);
+  self->seekable = isSeekableDescriptor(descriptor);
   self->writable = mode & FileWritable;
 #if !defined(_WIN32)
   if (self->append) {
-    const int flags = fcntl((int) self->handle, F_GETFL);
-    if (flags == -1 || fcntl((int) self->handle, F_SETFL, flags | O_APPEND) == -1) {
+    const int flags = $(descriptor, fcntl, F_GETFL, 0);
+    if (flags == -1 || $(descriptor, fcntl, F_SETFL, flags | O_APPEND) == -1) {
       return release(self);
     }
   }
 #endif
-  if (closeOnExec && !setCloseOnExec(self)) {
-    return release(self);
-  }
 
   return self;
 }
@@ -239,7 +189,7 @@ static File *initWithHandle(File *self, intptr_t handle, FileMode mode, bool clo
 static File *initWithPath(File *self, const char *path, FileMode mode) {
 
   assert(path);
-  self->handle = invalidHandle();
+  self->descriptor = NULL;
   self->append = false;
   self->readable = false;
   self->seekable = false;
@@ -249,14 +199,16 @@ static File *initWithPath(File *self, const char *path, FileMode mode) {
     return release(self);
   }
 
-  const intptr_t handle = openPath(path, mode);
-  if (!isOpenHandle(handle)) {
+  const FileHandle handle = openPath(path, mode);
+  FileDescriptor *descriptor = $(alloc(FileDescriptor), initWithHandle, handle, true);
+  if (!descriptor) {
     return release(self);
   }
 
-  return $(self, initWithHandle, handle,
-           (FileMode) (mode & (FileReadable | FileWritable | FileAppend)),
-           true);
+  self = $(self, initWithDescriptor, descriptor,
+           (FileMode) (mode & (FileReadable | FileWritable | FileAppend)));
+  release(descriptor);
+  return self;
 }
 
 /**
@@ -264,7 +216,7 @@ static File *initWithPath(File *self, const char *path, FileMode mode) {
  * @memberof File
  */
 static bool isOpen(const File *self) {
-  return isOpenHandle(self->handle);
+  return self->descriptor && $(self->descriptor, isOpen);
 }
 
 /**
@@ -305,7 +257,7 @@ static ssize_t readFile(File *self, void *bytes, size_t length) {
 #if defined(_WIN32)
   const DWORD requested = length > UINT32_MAX ? UINT32_MAX : (DWORD) length;
   DWORD count = 0;
-  if (ReadFile((HANDLE) self->handle, bytes, requested, &count, NULL)) {
+  if (ReadFile(self->descriptor->handle, bytes, requested, &count, NULL)) {
     return (ssize_t) count;
   }
   if (GetLastError() == ERROR_BROKEN_PIPE) {
@@ -314,7 +266,7 @@ static ssize_t readFile(File *self, void *bytes, size_t length) {
   errno = EIO;
   return -1;
 #else
-  return read((int) self->handle, bytes, length);
+  return read(self->descriptor->handle, bytes, length);
 #endif
 }
 
@@ -333,9 +285,10 @@ static bool seekFile(File *self, int64_t offset, int whence) {
   LARGE_INTEGER distance = { .QuadPart = offset };
   DWORD origin = whence == SEEK_SET ? FILE_BEGIN :
                  whence == SEEK_END ? FILE_END : FILE_CURRENT;
-  return SetFilePointerEx((HANDLE) self->handle, distance, NULL, origin) != 0;
+  return SetFilePointerEx(self->descriptor->handle,
+                          distance, NULL, origin) != 0;
 #else
-  return lseek((int) self->handle, (off_t) offset, whence) != (off_t) -1;
+  return lseek(self->descriptor->handle, (off_t) offset, whence) != (off_t) -1;
 #endif
 }
 
@@ -353,12 +306,13 @@ static int64_t tellFile(const File *self) {
 #if defined(_WIN32)
   LARGE_INTEGER zero = { .QuadPart = 0 };
   LARGE_INTEGER position;
-  if (!SetFilePointerEx((HANDLE) self->handle, zero, &position, FILE_CURRENT)) {
+  if (!SetFilePointerEx(self->descriptor->handle,
+                        zero, &position, FILE_CURRENT)) {
     return -1;
   }
   return position.QuadPart;
 #else
-  return lseek((int) self->handle, 0, SEEK_CUR);
+  return lseek(self->descriptor->handle, 0, SEEK_CUR);
 #endif
 }
 
@@ -376,7 +330,8 @@ static ssize_t writeFile(File *self, const void *bytes, size_t length) {
 #if defined(_WIN32)
   if (self->append) {
     LARGE_INTEGER zero = { .QuadPart = 0 };
-    if (!SetFilePointerEx((HANDLE) self->handle, zero, NULL, FILE_END)) {
+    if (!SetFilePointerEx(self->descriptor->handle,
+                          zero, NULL, FILE_END)) {
       errno = EIO;
       return -1;
     }
@@ -384,13 +339,13 @@ static ssize_t writeFile(File *self, const void *bytes, size_t length) {
 
   const DWORD requested = length > UINT32_MAX ? UINT32_MAX : (DWORD) length;
   DWORD count = 0;
-  if (WriteFile((HANDLE) self->handle, bytes, requested, &count, NULL)) {
+  if (WriteFile(self->descriptor->handle, bytes, requested, &count, NULL)) {
     return (ssize_t) count;
   }
   errno = EIO;
   return -1;
 #else
-  return write((int) self->handle, bytes, length);
+  return write(self->descriptor->handle, bytes, length);
 #endif
 }
 
@@ -407,7 +362,7 @@ static void initialize(Class *clazz) {
 
   FileInterface *file = (FileInterface *) clazz->interface;
   file->close = closeFile;
-  file->initWithHandle = initWithHandle;
+  file->initWithDescriptor = initWithDescriptor;
   file->initWithPath = initWithPath;
   file->isOpen = isOpen;
   file->isReadable = isReadable;

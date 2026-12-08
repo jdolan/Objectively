@@ -9,7 +9,7 @@
 
 #pragma once
 
-#include <Objectively/Object.h>
+#include <Objectively/FileDescriptor.h>
 
 typedef struct File File;
 typedef struct FileInterface FileInterface;
@@ -26,9 +26,10 @@ typedef enum {
 } FileMode;
 
 /**
- * @brief An operating system file descriptor or handle.
- * @details A File owns one native endpoint and performs unbuffered I/O.
+ * @brief An unbuffered file endpoint.
+ * @details A File retains a FileDescriptor and provides I/O capabilities.
  * @extends Object
+ * @ingroup FileIO
  */
 struct File {
 
@@ -44,10 +45,11 @@ struct File {
   FileInterface *interface[0];
 
   /**
-   * @brief The native file descriptor or handle.
+   * @brief The backing FileDescriptor.
+   * @ownership The File retains this descriptor.
    * @private
    */
-  intptr_t handle;
+  FileDescriptor *descriptor;
 
   /**
    * @brief Whether writes append to the endpoint.
@@ -93,19 +95,18 @@ struct FileInterface {
   void (*close)(File *self);
 
   /**
-   * @fn File *File::initWithHandle(File *self, intptr_t handle,
-   * FileMode mode, bool closeOnExec)
-   * @brief Initializes a File with an owned native handle.
+   * @fn File *File::initWithDescriptor(File *self,
+   * FileDescriptor *descriptor, FileMode mode)
+   * @brief Initializes a File with a FileDescriptor.
    * @param self The File.
-   * @param handle The native file descriptor or handle.
+   * @param descriptor The descriptor to retain.
    * @param mode The access mode. `FileCreate` and `FileTruncate` are not
    * valid for an existing handle.
-   * @param closeOnExec Whether the handle is closed when a child process is
-   * spawned.
    * @return The initialized File, or `NULL` on error.
    * @memberof File
    */
-  File *(*initWithHandle)(File *self, intptr_t handle, FileMode mode, bool closeOnExec);
+  File *(*initWithDescriptor)(File *self, FileDescriptor *descriptor,
+                              FileMode mode);
 
   /**
    * @fn File *File::initWithPath(File *self, const char *path,

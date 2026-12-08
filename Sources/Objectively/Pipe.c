@@ -7,50 +7,22 @@
  * arising from the use of this software.
  */
 
-#include "Pipe.h"
+#include <assert.h>
 
 #if defined(_WIN32)
- #include <Windows.h>
- typedef HANDLE PipeHandle;
+#include <Windows.h>
 #else
- #include <fcntl.h>
- #include <unistd.h>
- typedef int PipeHandle;
+#include <unistd.h>
 #endif
+
+#include "Pipe.h"
 
 #define _Class _Pipe
 
-#pragma mark - Object
-
-static void closeHandle(PipeHandle handle) {
-#if defined(_WIN32)
-  if (handle && handle != INVALID_HANDLE_VALUE) {
-    CloseHandle(handle);
-  }
-#else
-  if (handle != -1) {
-    close(handle);
-  }
-#endif
-}
-
-static bool setCloseOnExec(PipeHandle handle, bool closeOnExec) {
-#if defined(_WIN32)
-  (void) handle;
-  (void) closeOnExec;
-  return true;
-#else
-  const int flags = fcntl(handle, F_GETFD);
-  if (flags == -1) {
-    return false;
-  }
-
-  const int updated = closeOnExec ? flags | FD_CLOEXEC : flags & ~FD_CLOEXEC;
-  return fcntl(handle, F_SETFD, updated) != -1;
-#endif
-}
-
-static bool createPipe(PipeHandle *readHandle, PipeHandle *writeHandle) {
+/**
+ * @brief Creates a pipe (pair of descriptors) in the platform-specific way.
+ */
+static bool createPipe(FileHandle *readHandle, FileHandle *writeHandle) {
 #if defined(_WIN32)
   SECURITY_ATTRIBUTES attributes = {
     .nLength = sizeof(attributes),
@@ -72,8 +44,6 @@ static bool createPipe(PipeHandle *readHandle, PipeHandle *writeHandle) {
  * @see Object::copy(const Object *)
  */
 static Object *copy(const Object *self) {
-
-  (void) self;
   return NULL;
 }
 
@@ -82,9 +52,8 @@ static Object *copy(const Object *self) {
  */
 static void dealloc(Object *self) {
 
-  Pipe *this = (Pipe *) self;
-  this->read = release(this->read);
-  this->write = release(this->write);
+  $((Pipe *) self, close);
+
   super(Object, self, dealloc);
 }
 
@@ -105,11 +74,7 @@ static void closePipe(Pipe *self) {
  * @memberof Pipe
  */
 static void closeRead(Pipe *self) {
-
-  if (self->read) {
-    $(self->read, close);
-    self->read = release(self->read);
-  }
+  self->read = release(self->read);
 }
 
 /**
@@ -117,52 +82,38 @@ static void closeRead(Pipe *self) {
  * @memberof Pipe
  */
 static void closeWrite(Pipe *self) {
-
-  if (self->write) {
-    $(self->write, close);
-    self->write = release(self->write);
-  }
+  self->write = release(self->write);
 }
 
 /**
- * @fn Pipe *Pipe::init(Pipe *self, bool readCloseOnExec,
- * bool writeCloseOnExec)
+ * @fn Pipe *Pipe::init(Pipe *self, bool readCloseOnExec, bool writeCloseOnExec)
  * @memberof Pipe
  */
 static Pipe *init(Pipe *self, bool readCloseOnExec, bool writeCloseOnExec) {
 
   self = (Pipe *) super(Object, self, init);
-  if (!self) {
-    return NULL;
+  if (self) {
+
+    FileHandle r, w;
+    if (createPipe(&r, &w)) {
+
+      FileDescriptor *read = $(alloc(FileDescriptor), initWithHandle, r, readCloseOnExec);
+      assert(read);
+
+      FileDescriptor *write = $(alloc(FileDescriptor), initWithHandle, w, writeCloseOnExec);
+      assert(write);
+
+      self->read = $(alloc(File), initWithDescriptor, read, FileReadable);
+      assert(self->read);
+
+      self->write = $(alloc(File), initWithDescriptor, write, FileWritable);
+      assert(self->write);
+
+      release(read);
+      release(write);
+    }
   }
 
-  PipeHandle readHandle;
-  PipeHandle writeHandle;
-  if (!createPipe(&readHandle, &writeHandle)) {
-    return release(self);
-  }
-  if (!setCloseOnExec(readHandle, readCloseOnExec) ||
-      !setCloseOnExec(writeHandle, writeCloseOnExec)) {
-    closeHandle(readHandle);
-    closeHandle(writeHandle);
-    return release(self);
-  }
-
-  File *readFile = $(alloc(File), initWithHandle, (intptr_t) readHandle,
-                     FileReadable, readCloseOnExec);
-  if (!readFile) {
-    closeHandle(writeHandle);
-    return release(self);
-  }
-  File *writeFile = $(alloc(File), initWithHandle, (intptr_t) writeHandle,
-                      FileWritable, writeCloseOnExec);
-  if (!writeFile) {
-    release(readFile);
-    return release(self);
-  }
-
-  self->read = readFile;
-  self->write = writeFile;
   return self;
 }
 

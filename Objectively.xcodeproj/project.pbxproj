@@ -67,6 +67,8 @@
 		1B827393965A402C8F1A033FE4B435D5 /* FileStream.c in Sources */ = {isa = PBXBuildFile; fileRef = 3AED5CBA515E4C43A3B51B9F046ECD0A /* FileStream.c */; };
 		F1A2B3C4D5E60718293A4B80 /* File.h in Headers */ = {isa = PBXBuildFile; fileRef = F1A2B3C4D5E60718293A4B82 /* File.h */; settings = {ATTRIBUTES = (Public, ); }; };
 		F1A2B3C4D5E60718293A4B81 /* File.c in Sources */ = {isa = PBXBuildFile; fileRef = F1A2B3C4D5E60718293A4B83 /* File.c */; };
+		F1A2B3C4D5E60718293A4B84 /* FileDescriptor.h in Headers */ = {isa = PBXBuildFile; fileRef = F1A2B3C4D5E60718293A4B86 /* FileDescriptor.h */; settings = {ATTRIBUTES = (Public, ); }; };
+		F1A2B3C4D5E60718293A4B85 /* FileDescriptor.c in Sources */ = {isa = PBXBuildFile; fileRef = F1A2B3C4D5E60718293A4B87 /* FileDescriptor.c */; };
 		266F7D92119FCF6C9B852B75 /* ThreadPool.c in Sources */ = {isa = PBXBuildFile; fileRef = 9C2FE7612EDDB2F063109328 /* ThreadPool.c */; };
 		32040AE4C59149B4A9FB5E267176C06B /* Stream.c in Sources */ = {isa = PBXBuildFile; fileRef = 3C2C34E151444A14ADF0741FF463CA08 /* Stream.c */; };
 		472179CBCA594C198CF6C13BF9F08D15 /* Process.c in Sources */ = {isa = PBXBuildFile; fileRef = 8DE21CFA9B3545499132D9CEE3AA5DB5 /* Process.c */; };
@@ -984,6 +986,8 @@
 		3AED5CBA515E4C43A3B51B9F046ECD0A /* FileStream.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; path = FileStream.c; sourceTree = "<group>"; };
 		F1A2B3C4D5E60718293A4B82 /* File.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = File.h; sourceTree = "<group>"; };
 		F1A2B3C4D5E60718293A4B83 /* File.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; path = File.c; sourceTree = "<group>"; };
+		F1A2B3C4D5E60718293A4B86 /* FileDescriptor.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = FileDescriptor.h; sourceTree = "<group>"; };
+		F1A2B3C4D5E60718293A4B87 /* FileDescriptor.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; path = FileDescriptor.c; sourceTree = "<group>"; };
 		3C17DCC44A6F4DBD8657641016FAEC53 /* PipeStream.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; path = PipeStream.c; sourceTree = "<group>"; };
 		3C2C34E151444A14ADF0741FF463CA08 /* Stream.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; path = Stream.c; sourceTree = "<group>"; };
 		4DE6BE46719E60B72EF405CE /* RESTClient.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = RESTClient.h; sourceTree = "<group>"; };
@@ -1504,6 +1508,8 @@
 				CE76D86F1C481C4E0096DD31 /* Error.h */,
 				F1A2B3C4D5E60718293A4B83 /* File.c */,
 				F1A2B3C4D5E60718293A4B82 /* File.h */,
+				F1A2B3C4D5E60718293A4B87 /* FileDescriptor.c */,
+				F1A2B3C4D5E60718293A4B86 /* FileDescriptor.h */,
 				3AED5CBA515E4C43A3B51B9F046ECD0A /* FileStream.c */,
 				A01A36572C5D4F7591A55FEFC1424EB2 /* FileStream.h */,
 				CE76D8701C481C4E0096DD31 /* Hash.c */,
@@ -1780,6 +1786,7 @@
 				CE76DA0D1C4860120096DD31 /* Error.h in Headers */,
 				113487B38A0248DDB4783569255A677E /* FileStream.h in Headers */,
 				F1A2B3C4D5E60718293A4B80 /* File.h in Headers */,
+				F1A2B3C4D5E60718293A4B84 /* FileDescriptor.h in Headers */,
 				CE76DA0E1C4860120096DD31 /* Hash.h in Headers */,
 				A1B2C3D4E5F60718293A4B5C /* HashTable.h in Headers */,
 				CEB078C41D7605C200ABA6B3 /* IndexPath.h in Headers */,
@@ -2609,6 +2616,7 @@
 				CE76D9761C4821CE0096DD31 /* Error.c in Sources */,
 				1B827393965A402C8F1A033FE4B435D5 /* FileStream.c in Sources */,
 				F1A2B3C4D5E60718293A4B81 /* File.c in Sources */,
+				F1A2B3C4D5E60718293A4B85 /* FileDescriptor.c in Sources */,
 				CE6BC16C1D79960C0070FB2D /* Enum.c in Sources */,
 				CE76D9771C4821CE0096DD31 /* Hash.c in Sources */,
 				6DF28CF1FC734724AD9DDF6871B12267 /* PipeStream.c in Sources */,

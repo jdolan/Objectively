@@ -201,9 +201,9 @@ static bool createPipes(ProcessPipes *pipes) {
   return true;
 }
 
-static int duplicateStandard(int fd) {
+static FileHandle duplicateStandard(FileHandle fd) {
 
-  const int duplicate = fcntl(fd, F_DUPFD, STDERR_FILENO + 1);
+  const FileHandle duplicate = fcntl(fd, F_DUPFD, STDERR_FILENO + 1);
   if (duplicate != -1) {
     const int flags = fcntl(duplicate, F_GETFD);
     if (flags == -1 || fcntl(duplicate, F_SETFD, flags | FD_CLOEXEC) == -1) {
@@ -214,7 +214,7 @@ static int duplicateStandard(int fd) {
   return duplicate;
 }
 
-static bool createErrorPipe(int descriptors[2]) {
+static bool createErrorPipe(FileHandle descriptors[2]) {
 
   if (pipe(descriptors) != 0) {
     return false;
@@ -232,7 +232,7 @@ static bool createErrorPipe(int descriptors[2]) {
 
   for (size_t i = 0; i < 2; i++) {
     if (descriptors[i] <= STDERR_FILENO) {
-      const int duplicate = duplicateStandard(descriptors[i]);
+      const FileHandle duplicate = duplicateStandard(descriptors[i]);
       close(descriptors[i]);
       if (duplicate == -1) {
         close(descriptors[0]);
@@ -248,13 +248,13 @@ static bool createErrorPipe(int descriptors[2]) {
 
 static void closeChildPipes(const ProcessPipes *pipes) {
 
-  const int descriptors[] = {
-    (int) pipes->input->read->handle,
-    (int) pipes->input->write->handle,
-    (int) pipes->output->read->handle,
-    (int) pipes->output->write->handle,
-    (int) pipes->error->read->handle,
-    (int) pipes->error->write->handle,
+  const FileHandle descriptors[] = {
+    pipes->input->read->descriptor->handle,
+    pipes->input->write->descriptor->handle,
+    pipes->output->read->descriptor->handle,
+    pipes->output->write->descriptor->handle,
+    pipes->error->read->descriptor->handle,
+    pipes->error->write->descriptor->handle,
   };
   for (size_t i = 0; i < sizeof(descriptors) / sizeof(*descriptors); i++) {
     if (descriptors[i] > STDERR_FILENO) {
@@ -263,12 +263,12 @@ static void closeChildPipes(const ProcessPipes *pipes) {
   }
 }
 
-static void exec(const ProcessPipes *pipes, int errorPipeFd,
+static void exec(const ProcessPipes *pipes, FileHandle errorPipeFd,
                  char * const *args) {
 
-  const int input = duplicateStandard((int) pipes->input->read->handle);
-  const int output = duplicateStandard((int) pipes->output->write->handle);
-  const int error = duplicateStandard((int) pipes->error->write->handle);
+  const FileHandle input = duplicateStandard(pipes->input->read->descriptor->handle);
+  const FileHandle output = duplicateStandard(pipes->output->write->descriptor->handle);
+  const FileHandle error = duplicateStandard(pipes->error->write->descriptor->handle);
 
   if (input == -1 || output == -1 || error == -1) {
     const int errorCode = errno;
@@ -489,9 +489,9 @@ static bool spawn(Process *self) {
   };
   SIZE_T attributeSize = 0;
   startup.StartupInfo.dwFlags = STARTF_USESTDHANDLES;
-  startup.StartupInfo.hStdInput = (HANDLE) pipes.input->read->handle;
-  startup.StartupInfo.hStdOutput = (HANDLE) pipes.output->write->handle;
-  startup.StartupInfo.hStdError = (HANDLE) pipes.error->write->handle;
+  startup.StartupInfo.hStdInput = pipes.input->read->descriptor->handle;
+  startup.StartupInfo.hStdOutput = pipes.output->write->descriptor->handle;
+  startup.StartupInfo.hStdError = pipes.error->write->descriptor->handle;
 
   InitializeProcThreadAttributeList(NULL, 1, 0, &attributeSize);
   if (GetLastError() != ERROR_INSUFFICIENT_BUFFER) {
@@ -512,9 +512,9 @@ static bool spawn(Process *self) {
   }
 
   const HANDLE handles[] = {
-    (HANDLE) pipes.input->read->handle,
-    (HANDLE) pipes.output->write->handle,
-    (HANDLE) pipes.error->write->handle,
+    pipes.input->read->descriptor->handle,
+    pipes.output->write->descriptor->handle,
+    pipes.error->write->descriptor->handle,
   };
   if (!UpdateProcThreadAttribute(startup.lpAttributeList, 0,
                                  PROC_THREAD_ATTRIBUTE_HANDLE_LIST,
@@ -575,7 +575,7 @@ static bool spawn(Process *self) {
     return false;
   }
 
-  int errorPipe[2];
+  FileHandle errorPipe[2];
   if (!createErrorPipe(errorPipe)) {
     pthread_mutex_unlock(&launchMutex);
     closePipes(&pipes);

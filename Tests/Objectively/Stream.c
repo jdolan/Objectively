@@ -40,6 +40,28 @@ START_TEST(fileStream) {
   remove(path);
 } END_TEST
 
+START_TEST(fileDescriptor) {
+
+  const char *path = "Objectively_FileDescriptor.test";
+  File *owner = $(alloc(File), initWithPath, path,
+                  FileReadable | FileWritable | FileCreate | FileTruncate);
+  ck_assert_ptr_ne(NULL, owner);
+
+  FileDescriptor *descriptor = retain(owner->descriptor);
+  File *file = $(alloc(File), initWithDescriptor, descriptor, FileReadable);
+  ck_assert_ptr_ne(NULL, file);
+  ck_assert($(descriptor, isOpen));
+  ck_assert($(file, isReadable));
+
+  $(file, close);
+  ck_assert($(descriptor, isOpen));
+
+  release(file);
+  release(descriptor);
+  release(owner);
+  remove(path);
+} END_TEST
+
 START_TEST(file) {
 
   const char *path = "Objectively_File.test";
@@ -111,6 +133,7 @@ int main(void) {
 
   TCase *tcase = tcase_create("Stream");
   tcase_add_test(tcase, fileStream);
+  tcase_add_test(tcase, fileDescriptor);
   tcase_add_test(tcase, file);
   tcase_add_test(tcase, fileModes);
   tcase_add_test(tcase, pipe);
