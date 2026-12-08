@@ -54,6 +54,7 @@ START_TEST(fileDescriptor) {
   File *owner = $(alloc(File), initWithPath, path,
                   FileReadable | FileWritable | FileCreate | FileTruncate);
   ck_assert_ptr_ne(NULL, owner);
+  ck_assert_int_eq(3, $(owner, write, "one", 3));
 
   FileDescriptor *descriptor = retain(owner->descriptor);
   File *file = $(alloc(File), initWithDescriptor, descriptor, FileReadable);
@@ -63,6 +64,18 @@ START_TEST(fileDescriptor) {
 
   $(file, close);
   ck_assert($(descriptor, isOpen));
+
+  File *append = $(alloc(File), initWithDescriptor, descriptor,
+                   FileWritable | FileAppend);
+  ck_assert_ptr_ne(NULL, append);
+  ck_assert($(append, seek, 0, SEEK_SET));
+  ck_assert_int_eq(3, $(append, write, "two", 3));
+  release(append);
+
+  ck_assert($(owner, seek, 0, SEEK_SET));
+  char bytes[6];
+  ck_assert_int_eq(sizeof(bytes), $(owner, read, bytes, sizeof(bytes)));
+  ck_assert_mem_eq("onetwo", bytes, sizeof(bytes));
 
   release(file);
   release(descriptor);

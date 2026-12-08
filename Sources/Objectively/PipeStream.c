@@ -52,8 +52,10 @@ static ssize_t writePipe(File *file, const void *bytes, size_t length) {
                           sigismember(&pendingBefore, SIGPIPE) == 1;
   const ssize_t count = $(file, write, bytes, length);
   const int savedErrno = errno;
+  const bool brokenPipe = count < 0 && savedErrno == EPIPE;
+  const bool shortWrite = count >= 0 && (size_t) count < length;
 
-  if (count < 0 && savedErrno == EPIPE && !wasBlocked && !wasPending &&
+  if ((brokenPipe || shortWrite) && !wasBlocked && !wasPending &&
       sigpending(&pendingSignals) == 0 &&
       sigismember(&pendingSignals, SIGPIPE) == 1) {
     int signalNumber;

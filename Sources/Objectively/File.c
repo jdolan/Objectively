@@ -95,6 +95,9 @@ static FileHandle openPath(const char *path, FileMode mode) {
   if (mode & FileAppend) {
     flags |= O_APPEND;
   }
+#if defined(O_CLOEXEC)
+  flags |= O_CLOEXEC;
+#endif
 
   const int handle = open(path, flags, 0666);
   return handle;
@@ -330,7 +333,13 @@ static ssize_t writeFile(File *self, const void *bytes, size_t length) {
 #if defined(_WIN32)
   const DWORD requested = length > UINT32_MAX ? UINT32_MAX : (DWORD) length;
   DWORD count = 0;
-  if (WriteFile(self->descriptor->handle, bytes, requested, &count, NULL)) {
+  OVERLAPPED overlapped = { 0 };
+  if (self->append) {
+    overlapped.Offset = UINT32_MAX;
+    overlapped.OffsetHigh = UINT32_MAX;
+  }
+  if (WriteFile(self->descriptor->handle, bytes, requested, &count,
+               self->append ? &overlapped : NULL)) {
     return (ssize_t) count;
   }
   errno = EIO;
