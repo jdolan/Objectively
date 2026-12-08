@@ -13,7 +13,7 @@
 
 #include "Objectively.h"
 
-START_TEST(file_stream) {
+START_TEST(fileStream) {
 
   const char *path = "Objectively_Stream.test";
   const uint8_t bytes[] = "stream data";
@@ -62,7 +62,7 @@ START_TEST(file) {
   remove(path);
 } END_TEST
 
-START_TEST(file_modes) {
+START_TEST(fileModes) {
 
   const char *path = "Objectively_FileModes.test";
 
@@ -110,9 +110,9 @@ START_TEST(pipe) {
 int main(void) {
 
   TCase *tcase = tcase_create("Stream");
-  tcase_add_test(tcase, file_stream);
+  tcase_add_test(tcase, fileStream);
   tcase_add_test(tcase, file);
-  tcase_add_test(tcase, file_modes);
+  tcase_add_test(tcase, fileModes);
   tcase_add_test(tcase, pipe);
 
   Suite *suite = suite_create("Stream");
