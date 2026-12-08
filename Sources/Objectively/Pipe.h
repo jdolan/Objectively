@@ -19,6 +19,7 @@ typedef struct PipeInterface PipeInterface;
  * @details A Pipe owns a File for each endpoint. Use PipeStream to adapt one
  * endpoint to the Stream interface.
  * @extends Object
+ * @ingroup FileIO
  */
 struct Pipe {
 

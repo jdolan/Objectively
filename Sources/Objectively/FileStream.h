@@ -25,6 +25,7 @@ typedef struct FileStreamInterface FileStreamInterface;
  * @details FileStream translates File I/O results into Stream status values
  * and capabilities. Closing the stream closes its File.
  * @extends Stream
+ * @ingroup ByteStreams
  */
 struct FileStream {
 

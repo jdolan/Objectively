@@ -48,6 +48,11 @@ typedef enum {
   StreamSeekable = 1u << 2,
 } StreamCapability;
 
+/**
+ * @brief An abstract byte stream.
+ * @extends Object
+ * @ingroup ByteStreams
+ */
 struct Stream {
 
   /**

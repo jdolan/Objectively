@@ -13,9 +13,24 @@
 #include <Objectively/Stream.h>
 #include <Objectively/String.h>
 
+/**
+ * @file
+ * @brief Child process management.
+ */
+
+/**
+ * @defgroup Processes Processes
+ * @brief Child process management and standard I/O.
+ */
+
 typedef struct Process Process;
 typedef struct ProcessInterface ProcessInterface;
 
+/**
+ * @brief A child process with redirected standard I/O streams.
+ * @extends Object
+ * @ingroup Processes
+ */
 struct Process {
 
   /**

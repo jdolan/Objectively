@@ -26,6 +26,7 @@ typedef struct PipeStreamInterface PipeStreamInterface;
  * and capabilities. Pipe endpoints are not seekable. Closing the stream
  * closes its File.
  * @extends Stream
+ * @ingroup ByteStreams
  */
 struct PipeStream {
 
