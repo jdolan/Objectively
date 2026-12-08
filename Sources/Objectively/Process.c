@@ -190,9 +190,9 @@ static void closePipes(ProcessPipes *pipes) {
 
 static bool createPipes(ProcessPipes *pipes) {
 
-  pipes->input = $(alloc(Pipe), init, false, true);
-  pipes->output = $(alloc(Pipe), init, true, false);
-  pipes->error = $(alloc(Pipe), init, true, false);
+  pipes->input = $(alloc(Pipe), init, true, true);
+  pipes->output = $(alloc(Pipe), init, true, true);
+  pipes->error = $(alloc(Pipe), init, true, true);
   if (!pipes->input || !pipes->output || !pipes->error) {
     closePipes(pipes);
     return false;
