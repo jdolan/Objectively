@@ -25,6 +25,7 @@ START_TEST(pipes) {
 #endif
   Process *process = $(alloc(Process), initWithArguments, args);
   ck_assert_ptr_ne(NULL, process);
+  ck_assert(process->pid != 0);
 
   Array *arguments = $(process, arguments);
   ck_assert_ptr_ne(NULL, arguments);
@@ -32,11 +33,6 @@ START_TEST(pipes) {
   String *firstArgument = $(arguments, objectAtIndex, 0);
   ck_assert_str_eq(args[0], firstArgument->chars);
   release(arguments);
-
-  String *commandLine = $(process, commandLine);
-  ck_assert_ptr_ne(NULL, commandLine);
-  ck_assert(commandLine->length);
-  release(commandLine);
 
   ck_assert($(process, isRunning));
 
@@ -50,9 +46,8 @@ START_TEST(pipes) {
   ck_assert_int_eq(strlen(message), data->length);
   ck_assert_mem_eq(message, data->bytes, data->length);
 
-  int exitCode = -1;
-  ck_assert($(process, wait, true, &exitCode));
-  ck_assert_int_eq(0, exitCode);
+  ck_assert($(process, wait, true));
+  ck_assert_int_eq(0, process->exitCode);
 
   release(data);
   release(process);
@@ -67,10 +62,9 @@ START_TEST(exitCode) {
 #endif
   Process *process = $(alloc(Process), initWithArguments, args);
   ck_assert_ptr_ne(NULL, process);
+  ck_assert(process->pid != 0);
 
-  int exitCode = -1;
-  ck_assert($(process, wait, true, &exitCode));
-  ck_assert_int_eq(42, exitCode);
+  ck_assert($(process, wait, true));
   ck_assert_int_eq(42, process->exitCode);
   release(process);
 } END_TEST
@@ -98,9 +92,8 @@ START_TEST(killProcess) {
   ck_assert($(process, isRunning));
   ck_assert($(process, kill, true));
 
-  int exitCode = 0;
-  ck_assert($(process, wait, true, &exitCode));
-  ck_assert(exitCode != 0);
+  ck_assert($(process, wait, true));
+  ck_assert(process->exitCode != 0);
 
   ck_assert_int_eq(0, $(process->input, write, "x", 1));
   ck_assert_int_eq(StreamStatusError, process->input->status);
