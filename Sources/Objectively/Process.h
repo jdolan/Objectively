@@ -11,7 +11,6 @@
 
 #include <Objectively/Array.h>
 #include <Objectively/Stream.h>
-#include <Objectively/String.h>
 
 /**
  * @file
@@ -25,6 +24,12 @@
 
 typedef struct Process Process;
 typedef struct ProcessInterface ProcessInterface;
+typedef struct Pipe Pipe;
+
+/**
+ * @brief A portable operating system process identifier.
+ */
+typedef uint64_t Pid;
 
 /**
  * @brief A child process with redirected standard I/O streams.
@@ -51,15 +56,29 @@ struct Process {
   char **args;
 
   /**
-   * @brief The native process state.
+   * @brief Platform-specific native process state, or `NULL` if unused.
    * @private
    */
   ident data;
 
   /**
+   * @brief The operating system process identifier, or `0` before launch.
+   * @details This is the authoritative indicator that the child was
+   * launched. Platform backends may additionally populate `data` with their
+   * own native state.
+   */
+  Pid pid;
+
+  /**
    * @brief The process exit code, or `-1` until the process is reaped.
    */
   int exitCode;
+
+  /**
+   * @brief The transient standard error pipe.
+   * @private
+   */
+  Pipe *errorPipe;
 
   /**
    * @brief The child's standard error stream.
@@ -68,22 +87,34 @@ struct Process {
   Stream *error;
 
   /**
+   * @brief The transient standard input pipe.
+   * @private
+   */
+  Pipe *inputPipe;
+
+  /**
    * @brief The child's standard input stream.
    * @ownership The Process owns this stream.
    */
   Stream *input;
 
   /**
-   * @brief Whether the child has been reaped.
+   * @brief The transient standard output pipe.
    * @private
    */
-  bool isWaited;
+  Pipe *outputPipe;
 
   /**
    * @brief The child's standard output stream.
    * @ownership The Process owns this stream.
    */
   Stream *output;
+
+  /**
+   * @brief Whether the child has been reaped.
+   * @private
+   */
+  bool isWaited;
 };
 
 struct ProcessInterface {
@@ -101,15 +132,6 @@ struct ProcessInterface {
    * @memberof Process
    */
   Array *(*arguments)(const Process *self);
-
-  /**
-   * @fn String *Process::commandLine(const Process *self)
-   * @brief Returns the process arguments serialized as a command line.
-   * @param self The Process.
-   * @return A new String, or `NULL` on error.
-   * @memberof Process
-   */
-  String *(*commandLine)(const Process *self);
 
   /**
    * @fn Process *Process::initWithArguments(Process *self, const char * const *args)
@@ -148,19 +170,18 @@ struct ProcessInterface {
   bool (*kill)(Process *self, bool force);
 
   /**
-   * @fn bool Process::wait(Process *self, bool block, int *exitCode)
+   * @fn bool Process::wait(Process *self, bool block)
    * @brief Reaps the child process.
    * @param self The Process.
    * @param block If true, wait until the child exits; otherwise return immediately
    * while it is still running.
-   * @param exitCode Receives the exit code when non-NULL and the child has exited.
    * @return `true` when the child has exited and has been reaped, otherwise `false`.
    * @remarks A non-blocking wait returns `false` while the child is still
    * running or when the operating system reports a wait error. Once reaped,
    * subsequent calls return `true` and may return the stored exit code.
    * @memberof Process
    */
-  bool (*wait)(Process *self, bool block, int *exitCode);
+  bool (*wait)(Process *self, bool block);
 };
 
 OBJECTIVELY_EXPORT Class *_Process(void);

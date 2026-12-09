@@ -323,6 +323,12 @@
     <ClCompile Include="..\Sources\Objectively\Process.c">
       <Filter>Sources\Objectively</Filter>
     </ClCompile>
+    <ClCompile Include="..\Sources\Objectively\Process+POSIX.c">
+      <Filter>Sources\Objectively</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Sources\Objectively\Process+Windows.c">
+      <Filter>Sources\Objectively</Filter>
+    </ClCompile>
     <ClCompile Include="..\Sources\Objectively\Resource.c">
       <Filter>Sources\Objectively</Filter>
     </ClCompile>

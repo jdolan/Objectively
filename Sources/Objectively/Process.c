@@ -8,7 +8,6 @@
  */
 
 #include <assert.h>
-#include <errno.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -19,274 +18,17 @@
 #include "Process.h"
 #include "String.h"
 
-#if defined(__APPLE__)
- #include <TargetConditionals.h>
-#endif
-
-#if defined(_WIN32)
- #include <Windows.h>
-#elif !defined(TARGET_OS_IPHONE) || !TARGET_OS_IPHONE
- #include <fcntl.h>
- #include <pthread.h>
- #include <signal.h>
- #include <sys/wait.h>
- #include <unistd.h>
-#endif
-
 #define _Class _Process
 
-typedef struct {
-#if defined(_WIN32)
-  PROCESS_INFORMATION process;
-#elif !defined(TARGET_OS_IPHONE) || !TARGET_OS_IPHONE
-  pid_t process;
-#endif
-} ProcessData;
+extern bool Process_Spawn(Process *self);
+extern bool Process_Kill(Process *self, bool force);
+extern bool Process_Wait(Process *self, bool block, int *exitCode);
 
-#if !defined(_WIN32) && (!defined(TARGET_OS_IPHONE) || !TARGET_OS_IPHONE)
-static pthread_mutex_t launchMutex = PTHREAD_MUTEX_INITIALIZER;
-#endif
-
-static void freeArguments(char **args) {
-
-  if (args) {
-    for (size_t i = 0; args[i]; i++) {
-      free(args[i]);
-    }
-    free(args);
-  }
+void Process_ClosePipes(Process *self) {
+  self->inputPipe = release(self->inputPipe);
+  self->outputPipe = release(self->outputPipe);
+  self->errorPipe = release(self->errorPipe);
 }
-
-static void closeStreams(Process *self) {
-  self->input = release(self->input);
-  self->output = release(self->output);
-  self->error = release(self->error);
-}
-
-static bool initStreams(Process *self, File *input, File *output, File *error) {
-
-  self->input = (Stream *) $(alloc(PipeStream), initWithFile, input);
-  if (!self->input) {
-    return false;
-  }
-
-  self->output = (Stream *) $(alloc(PipeStream), initWithFile, output);
-  if (!self->output) {
-    self->input = release(self->input);
-    return false;
-  }
-
-  self->error = (Stream *) $(alloc(PipeStream), initWithFile, error);
-  if (!self->error) {
-    self->output = release(self->output);
-    self->input = release(self->input);
-    return false;
-  }
-
-  return true;
-}
-
-static bool appendBytes(char *commandLine, size_t capacity, size_t *length,
-                        const char *bytes, size_t count) {
-
-  if (*length > capacity - count - 1) {
-    return false;
-  }
-
-  memcpy(commandLine + *length, bytes, count);
-  *length += count;
-  return true;
-}
-
-static bool appendBackslashes(char *commandLine, size_t capacity,
-                              size_t *length, size_t count) {
-
-  if (*length > capacity - count - 1) {
-    return false;
-  }
-
-  memset(commandLine + *length, '\\', count);
-  *length += count;
-  return true;
-}
-
-static bool appendArgument(char *commandLine, size_t capacity, size_t *length,
-                           const char *arg) {
-
-  const bool quote = !arg[0] || strpbrk(arg, " \t\n\v\"") != NULL;
-  if (quote && !appendBytes(commandLine, capacity, length, "\"", 1)) {
-    return false;
-  }
-
-  size_t backslashes = 0;
-  for (const char *c = arg; ; c++) {
-    if (*c == '\\') {
-      backslashes++;
-      continue;
-    }
-
-    if (*c == '"') {
-      if (!appendBackslashes(commandLine, capacity, length, backslashes * 2 + 1) ||
-          !appendBytes(commandLine, capacity, length, "\"", 1)) {
-        return false;
-      }
-    } else if (!*c) {
-      if (!appendBackslashes(commandLine, capacity, length,
-                             backslashes * (quote ? 2 : 1))) {
-        return false;
-      }
-      break;
-    } else if (!appendBackslashes(commandLine, capacity, length, backslashes) ||
-               !appendBytes(commandLine, capacity, length, c, 1)) {
-      return false;
-    }
-
-    backslashes = 0;
-  }
-
-  return !quote || appendBytes(commandLine, capacity, length, "\"", 1);
-}
-
-typedef struct {
-  Pipe *input;
-  Pipe *output;
-  Pipe *error;
-} ProcessPipes;
-
-static void closePipes(ProcessPipes *pipes) {
-  pipes->input = release(pipes->input);
-  pipes->output = release(pipes->output);
-  pipes->error = release(pipes->error);
-}
-
-#if defined(_WIN32)
-
-static bool createPipes(ProcessPipes *pipes) {
-
-  pipes->input = $(alloc(Pipe), init, false, true);
-  pipes->output = $(alloc(Pipe), init, true, false);
-  pipes->error = $(alloc(Pipe), init, true, false);
-  if (!pipes->input || !pipes->output || !pipes->error) {
-    closePipes(pipes);
-    return false;
-  }
-
-  return true;
-}
-
-#elif !defined(TARGET_OS_IPHONE) || !TARGET_OS_IPHONE
-
-static bool createPipes(ProcessPipes *pipes) {
-
-  pipes->input = $(alloc(Pipe), init, true, true);
-  pipes->output = $(alloc(Pipe), init, true, true);
-  pipes->error = $(alloc(Pipe), init, true, true);
-  if (!pipes->input || !pipes->output || !pipes->error) {
-    closePipes(pipes);
-    return false;
-  }
-
-  return true;
-}
-
-static FileHandle duplicateStandard(FileHandle handle) {
-
-  const FileHandle duplicate = fcntl(handle, F_DUPFD, STDERR_FILENO + 1);
-  if (duplicate != -1) {
-    const int flags = fcntl(duplicate, F_GETFD);
-    if (flags == -1 || fcntl(duplicate, F_SETFD, flags | FD_CLOEXEC) == -1) {
-      close(duplicate);
-      return -1;
-    }
-  }
-  return duplicate;
-}
-
-static bool createErrorPipe(FileHandle descriptors[2]) {
-
-  if (pipe(descriptors) != 0) {
-    return false;
-  }
-
-  for (size_t i = 0; i < 2; i++) {
-    const int flags = fcntl(descriptors[i], F_GETFD);
-    if (flags == -1 || fcntl(descriptors[i], F_SETFD, flags | FD_CLOEXEC) == -1) {
-      close(descriptors[0]);
-      close(descriptors[1]);
-      return false;
-    }
-  }
-
-  for (size_t i = 0; i < 2; i++) {
-    if (descriptors[i] <= STDERR_FILENO) {
-      const FileHandle duplicate = duplicateStandard(descriptors[i]);
-      close(descriptors[i]);
-      if (duplicate == -1) {
-        close(descriptors[0]);
-        close(descriptors[1]);
-        return false;
-      }
-      descriptors[i] = duplicate;
-    }
-  }
-
-  return true;
-}
-
-static void closeChildPipes(const ProcessPipes *pipes) {
-
-  const FileHandle descriptors[] = {
-    pipes->input->read->descriptor->handle,
-    pipes->input->write->descriptor->handle,
-    pipes->output->read->descriptor->handle,
-    pipes->output->write->descriptor->handle,
-    pipes->error->read->descriptor->handle,
-    pipes->error->write->descriptor->handle,
-  };
-  for (size_t i = 0; i < sizeof(descriptors) / sizeof(*descriptors); i++) {
-    if (descriptors[i] > STDERR_FILENO) {
-      close(descriptors[i]);
-    }
-  }
-}
-
-static void exec(const ProcessPipes *pipes, FileHandle errorPipeFd, char * const *args) {
-
-  const FileHandle input = duplicateStandard(pipes->input->read->descriptor->handle);
-  const FileHandle output = duplicateStandard(pipes->output->write->descriptor->handle);
-  const FileHandle error = duplicateStandard(pipes->error->write->descriptor->handle);
-
-  if (input == -1 || output == -1 || error == -1) {
-    const int errorCode = errno;
-    write(errorPipeFd, &errorCode, sizeof(errorCode));
-    _exit(127);
-  }
-  if (dup2(input, STDIN_FILENO) == -1 ||
-      dup2(output, STDOUT_FILENO) == -1 ||
-      dup2(error, STDERR_FILENO) == -1) {
-    const int errorCode = errno;
-    write(errorPipeFd, &errorCode, sizeof(errorCode));
-    _exit(127);
-  }
-
-  closeChildPipes(pipes);
-  if (input > STDERR_FILENO) {
-    close(input);
-  }
-  if (output > STDERR_FILENO) {
-    close(output);
-  }
-  if (error > STDERR_FILENO) {
-    close(error);
-  }
-
-  execvp(args[0], args);
-  const int errorCode = errno;
-  write(errorPipeFd, &errorCode, sizeof(errorCode));
-  _exit(127);
-}
-
-#endif
 
 #pragma mark - Object
 
@@ -305,20 +47,30 @@ static Object *copy(const Object *self) {
 static void dealloc(Object *self) {
 
   Process *this = (Process *) self;
-  if (this->data && !this->isWaited) {
+  if (this->pid && !this->isWaited) {
     $(this, kill, true);
-    $(this, wait, true, NULL);
+    $(this, wait, true);
   }
 
-  closeStreams(this);
-  freeArguments(this->args);
+  this->input = release(this->input);
+  this->output = release(this->output);
+  this->error = release(this->error);
+
+  Process_ClosePipes(this);
+
+  if (this->args) {
+    for (size_t i = 0; this->args[i]; i++) {
+      free(this->args[i]);
+    }
+    free(this->args);
+  }
+
   free(this->data);
+
   super(Object, self, dealloc);
 }
 
 #pragma mark - Process
-
-static bool spawn(Process *self);
 
 /**
  * @fn Array *Process::arguments(const Process *self)
@@ -344,40 +96,6 @@ static Array *arguments(const Process *self) {
 }
 
 /**
- * @fn String *Process::commandLine(const Process *self)
- * @memberof Process
- */
-static String *commandLine(const Process *self) {
-
-  size_t capacity = 1;
-  for (size_t i = 0; self->args[i]; i++) {
-    capacity += strlen(self->args[i]) * 2 + 3;
-  }
-
-  char *commandLine = malloc(capacity);
-  if (!commandLine) {
-    return NULL;
-  }
-
-  size_t length = 0;
-  for (size_t i = 0; self->args[i]; i++) {
-    if (i && !appendBytes(commandLine, capacity, &length, " ", 1)) {
-      free(commandLine);
-      return NULL;
-    }
-    if (!appendArgument(commandLine, capacity, &length, self->args[i])) {
-      free(commandLine);
-      return NULL;
-    }
-  }
-
-  commandLine[length] = '\0';
-  String *line = $(alloc(String), initWithCharacters, commandLine);
-  free(commandLine);
-  return line;
-}
-
-/**
  * @fn Process *Process::initWithArguments(Process *self, const char * const *args)
  * @memberof Process
  */
@@ -394,21 +112,36 @@ static Process *initWithArgs(Process *self, const char * const *args) {
     }
 
     self->args = calloc(count + 1, sizeof(*self->args));
-    if (!self->args) {
-      return release(self);
-    }
+    assert(self->args);
 
     for (size_t i = 0; i < count; i++) {
       self->args[i] = strdup(args[i]);
-      if (!self->args[i]) {
-        return release(self);
-      }
+      assert(self->args[i]);
     }
 
+    self->pid = 0;
     self->exitCode = -1;
-    if (!spawn(self)) {
+
+    if (!Process_Spawn(self)) {
       return release(self);
     }
+
+    self->input = (Stream *) $(alloc(PipeStream), initWithFile, self->inputPipe->write);
+    if (!self->input) {
+      return release(self);
+    }
+
+    self->output = (Stream *) $(alloc(PipeStream), initWithFile, self->outputPipe->read);
+    if (!self->output) {
+      return release(self);
+    }
+
+    self->error = (Stream *) $(alloc(PipeStream), initWithFile, self->errorPipe->read);
+    if (!self->error) {
+      return release(self);
+    }
+
+    Process_ClosePipes(self);
   }
 
   return self;
@@ -420,11 +153,11 @@ static Process *initWithArgs(Process *self, const char * const *args) {
  */
 static bool isRunning(const Process *self) {
 
-  if (!self->data || self->isWaited) {
+  if (!self->pid || self->isWaited) {
     return false;
   }
 
-  return !$( (Process *) self, wait, false, NULL);
+  return !$( (Process *) self, wait, false);
 }
 
 /**
@@ -433,267 +166,35 @@ static bool isRunning(const Process *self) {
  */
 static bool terminate(Process *self, bool force) {
 
-  if (!self->data || self->isWaited) {
+  if (!self->pid || self->isWaited) {
     return false;
   }
 
-#if defined(_WIN32)
-  if (!force) {
-    return false;
-  }
-  return TerminateProcess(((ProcessData *) self->data)->process.hProcess, 1) != 0;
-#elif !defined(TARGET_OS_IPHONE) || !TARGET_OS_IPHONE
-  return kill(((ProcessData *) self->data)->process, force ? SIGKILL : SIGTERM) == 0;
-#else
-  (void) force;
-  return false;
-#endif
-}
-
-static bool spawn(Process *self) {
-
-  if (!self->args || !self->args[0]) {
-    return false;
-  }
-
-#if defined(_WIN32)
-  ProcessPipes pipes = { 0 };
-  if (!createPipes(&pipes)) {
-    return false;
-  }
-
-  String *line = $(self, commandLine);
-  if (!line) {
-    closePipes(&pipes);
-    return false;
-  }
-
-  STARTUPINFOEXA startup = {
-    .StartupInfo = {
-      .cb = sizeof(startup),
-    },
-  };
-  SIZE_T attributeSize = 0;
-  startup.StartupInfo.dwFlags = STARTF_USESTDHANDLES;
-  startup.StartupInfo.hStdInput = pipes.input->read->descriptor->handle;
-  startup.StartupInfo.hStdOutput = pipes.output->write->descriptor->handle;
-  startup.StartupInfo.hStdError = pipes.error->write->descriptor->handle;
-
-  InitializeProcThreadAttributeList(NULL, 1, 0, &attributeSize);
-  if (GetLastError() != ERROR_INSUFFICIENT_BUFFER) {
-    release(line);
-    closePipes(&pipes);
-    return false;
-  }
-
-  startup.lpAttributeList = HeapAlloc(GetProcessHeap(), 0, attributeSize);
-  if (!startup.lpAttributeList ||
-      !InitializeProcThreadAttributeList(startup.lpAttributeList, 1, 0, &attributeSize)) {
-    if (startup.lpAttributeList) {
-      HeapFree(GetProcessHeap(), 0, startup.lpAttributeList);
-    }
-    release(line);
-    closePipes(&pipes);
-    return false;
-  }
-
-  const HANDLE handles[] = {
-    pipes.input->read->descriptor->handle,
-    pipes.output->write->descriptor->handle,
-    pipes.error->write->descriptor->handle,
-  };
-  if (!UpdateProcThreadAttribute(startup.lpAttributeList, 0,
-                                 PROC_THREAD_ATTRIBUTE_HANDLE_LIST,
-                                 (void *) handles, sizeof(handles), NULL, NULL)) {
-    DeleteProcThreadAttributeList(startup.lpAttributeList);
-    HeapFree(GetProcessHeap(), 0, startup.lpAttributeList);
-    release(line);
-    closePipes(&pipes);
-    return false;
-  }
-
-  ProcessData *data = calloc(1, sizeof(*data));
-  if (!data) {
-    DeleteProcThreadAttributeList(startup.lpAttributeList);
-    HeapFree(GetProcessHeap(), 0, startup.lpAttributeList);
-    release(line);
-    closePipes(&pipes);
-    return false;
-  }
-
-  PROCESS_INFORMATION process = { 0 };
-  const BOOL created = CreateProcessA(NULL, line->chars, NULL, NULL, TRUE,
-                                      EXTENDED_STARTUPINFO_PRESENT,
-                                      NULL, NULL, &startup.StartupInfo, &process);
-
-  DeleteProcThreadAttributeList(startup.lpAttributeList);
-  HeapFree(GetProcessHeap(), 0, startup.lpAttributeList);
-  release(line);
-
-  if (!created) {
-    free(data);
-    closePipes(&pipes);
-    return false;
-  }
-
-  CloseHandle(process.hThread);
-  $(pipes.input, closeRead);
-  $(pipes.output, closeWrite);
-  $(pipes.error, closeWrite);
-
-  data->process = process;
-  self->data = data;
-
-  if (!initStreams(self, pipes.input->write, pipes.output->read, pipes.error->read)) {
-    $(self, kill, true);
-    $(self, wait, true, NULL);
-    closePipes(&pipes);
-    return false;
-  }
-  closePipes(&pipes);
-#elif !defined(TARGET_OS_IPHONE) || !TARGET_OS_IPHONE
-  ProcessPipes pipes = { 0 };
-  if (pthread_mutex_lock(&launchMutex) != 0) {
-    return false;
-  }
-  if (!createPipes(&pipes)) {
-    pthread_mutex_unlock(&launchMutex);
-    return false;
-  }
-
-  FileHandle errorPipe[2];
-  if (!createErrorPipe(errorPipe)) {
-    pthread_mutex_unlock(&launchMutex);
-    closePipes(&pipes);
-    return false;
-  }
-
-  ProcessData *data = calloc(1, sizeof(*data));
-  if (!data) {
-    pthread_mutex_unlock(&launchMutex);
-    close(errorPipe[0]);
-    close(errorPipe[1]);
-    closePipes(&pipes);
-    return false;
-  }
-
-  const pid_t process = fork();
-  if (process < 0) {
-    pthread_mutex_unlock(&launchMutex);
-    free(data);
-    close(errorPipe[0]);
-    close(errorPipe[1]);
-    closePipes(&pipes);
-    return false;
-  }
-
-  if (process == 0) {
-    close(errorPipe[0]);
-    exec(&pipes, errorPipe[1], self->args);
-  }
-
-  pthread_mutex_unlock(&launchMutex);
-  close(errorPipe[1]);
-  int childError = 0;
-  size_t errorLength = 0;
-  bool errorReading = true;
-  while (errorLength < sizeof(int)) {
-    const ssize_t count = read(errorPipe[0], (char *) &childError + errorLength,
-                                sizeof(int) - errorLength);
-    if (count < 0 && errno == EINTR) {
-      continue;
-    }
-    if (count < 0) {
-      errorReading = false;
-      break;
-    }
-    if (count <= 0) {
-      break;
-    }
-    errorLength += (size_t) count;
-  }
-  close(errorPipe[0]);
-
-  if (!errorReading || errorLength != 0) {
-    int status;
-    while (waitpid(process, &status, 0) < 0 && errno == EINTR) {
-    }
-    free(data);
-    closePipes(&pipes);
-    return false;
-  }
-
-  $(pipes.input, closeRead);
-  $(pipes.output, closeWrite);
-  $(pipes.error, closeWrite);
-
-  data->process = process;
-  self->data = data;
-
-  if (!initStreams(self, pipes.input->write, pipes.output->read, pipes.error->read)) {
-    $(self, kill, true);
-    $(self, wait, true, NULL);
-    closePipes(&pipes);
-    return false;
-  }
-  closePipes(&pipes);
-#else
-  return false;
-#endif
-
-  return true;
+  return Process_Kill(self, force);
 }
 
 /**
- * @fn bool Process::wait(Process *self, bool block, int *exitCode)
+ * @fn bool Process::wait(Process *self, bool block)
  * @memberof Process
  */
-static bool waitForExit(Process *self, bool block, int *exitCode) {
+static bool waitForExit(Process *self, bool block) {
 
-  if (!self->data) {
+  if (!self->pid) {
     return false;
   }
+
   if (self->isWaited) {
-    if (exitCode) {
-      *exitCode = self->exitCode;
-    }
     return true;
   }
 
-  ProcessData *data = self->data;
-#if defined(_WIN32)
-  const DWORD result = WaitForSingleObject(data->process.hProcess, block ? INFINITE : 0);
-  if (result == WAIT_TIMEOUT) {
+  int code;
+  if (!Process_Wait(self, block, &code)) {
     return false;
   }
 
-  DWORD code;
-  if (result != WAIT_OBJECT_0 || !GetExitCodeProcess(data->process.hProcess, &code)) {
-    return false;
-  }
-  self->exitCode = (int) code;
-  CloseHandle(data->process.hProcess);
-  data->process.hProcess = NULL;
-#elif !defined(TARGET_OS_IPHONE) || !TARGET_OS_IPHONE
-  int status;
-  pid_t result;
-  do {
-    result = waitpid(data->process, &status, block ? 0 : WNOHANG);
-  } while (result < 0 && errno == EINTR);
-  if (result == 0 || result != data->process) {
-    return false;
-  }
-
-  self->exitCode = WIFEXITED(status) ? WEXITSTATUS(status)
-                                     : WIFSIGNALED(status) ? 128 + WTERMSIG(status) : -1;
-#else
-  return false;
-#endif
-
+  self->exitCode = code;
   self->isWaited = true;
-  if (exitCode) {
-    *exitCode = self->exitCode;
-  }
+
   return true;
 }
 
@@ -710,7 +211,6 @@ static void initialize(Class *clazz) {
 
   ProcessInterface *process = (ProcessInterface *) clazz->interface;
   process->arguments = arguments;
-  process->commandLine = commandLine;
   process->initWithArguments = initWithArgs;
   process->isRunning = isRunning;
   process->kill = terminate;

@@ -103,6 +103,8 @@ libObjectively_la_SOURCES = \
 	Pipe.c \
 	PipeStream.c \
 	Process.c \
+	Process+POSIX.c \
+	Process+Windows.c \
 	Regexp.c \
 	RESTClient.c \
 	Resource.c \
