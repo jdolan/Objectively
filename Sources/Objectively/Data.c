@@ -27,6 +27,7 @@
 #include <string.h>
 
 #include "Data.h"
+#include "FileStream.h"
 #include "Hash.h"
 
 #define _Class _Data
@@ -136,6 +137,15 @@ static Data *dataWithContentsOfFile(const char *path) {
 }
 
 /**
+ * @fn Data *Data::dataWithStream(Stream *stream)
+ * @memberof Data
+ */
+static Data *dataWithStream(Stream *stream) {
+
+  return $(alloc(Data), initWithStream, stream);
+}
+
+/**
  * @fn Data *Data::dataWithMemory(ident mem, size_t length)
  * @memberof Data
  */
@@ -185,31 +195,51 @@ static Data *initWithContentsOfFile(Data *self, const char *path) {
 
   assert(path);
 
-  FILE *file = fopen(path, "rb");
-  if (file) {
-    ident mem = NULL;
-
-    int err = fseek(file, 0, SEEK_END);
-    assert(err == 0);
-
-    const size_t length = ftell(file);
-    if (length) {
-
-      mem = malloc(length);
-      assert(mem);
-
-      err = fseek(file, 0, SEEK_SET);
-      assert(err == 0);
-
-      const size_t read = fread(mem, length, 1, file);
-      assert(read == 1);
-    }
-
-    fclose(file);
-    return $(self, initWithMemory, mem, length);
+  FileStream *stream = $(alloc(FileStream), initWithPath, path, FileReadable);
+  if (stream) {
+    self = $(self, initWithStream, (Stream *) stream);
+    release(stream);
+    return self;
   }
 
   return release(self);
+}
+
+/**
+ * @fn Data *Data::initWithStream(Data *self, Stream *stream)
+ * @memberof Data
+ */
+static Data *initWithStream(Data *self, Stream *stream) {
+
+  assert(stream);
+
+  if (!(stream->capabilities & StreamReadable)) {
+    return release(self);
+  }
+
+  self = $(self, init);
+  if (self) {
+    uint8_t bytes[DATA_BLOCK_SIZE];
+
+    while (true) {
+      const size_t length = $(stream, read, bytes, sizeof(bytes));
+      if (length) {
+        $(self, appendBytes, bytes, length);
+      }
+
+      if (length < sizeof(bytes)) {
+        const StreamStatus status = stream->status;
+        if (status == StreamStatusEOF) {
+          break;
+        }
+        if (!length || status != StreamStatusReady) {
+          return release(self);
+        }
+      }
+    }
+  }
+
+  return self;
 }
 
 /**
@@ -234,23 +264,38 @@ static bool writeToFile(const Data *self, const char *path) {
 
   assert(path);
 
-  FILE *file = fopen(path, "w");
-  if (file) {
-
-    size_t count = 1;
-
-    if (self->length) {
-      count = fwrite(self->bytes, self->length, 1, file);
-    }
-
-    fclose(file);
-
-    if (count == 1) {
-      return true;
-    }
+  FileStream *stream = $(alloc(FileStream), initWithPath, path, FileWritable | FileCreate | FileTruncate);
+  if (stream) {
+    const bool success = $(self, writeToStream, (Stream *) stream);
+    release(stream);
+    return success;
   }
 
   return false;
+}
+
+/**
+ * @fn bool Data::writeToStream(const Data *self, Stream *stream)
+ * @memberof Data
+ */
+static bool writeToStream(const Data *self, Stream *stream) {
+
+  assert(stream);
+
+  if (!(stream->capabilities & StreamWritable)) {
+    return false;
+  }
+
+  size_t offset = 0;
+  while (offset < self->length) {
+    const size_t length = $(stream, write, self->bytes + offset, self->length - offset);
+    if (!length) {
+      return false;
+    }
+    offset += length;
+  }
+
+  return $(stream, flush);
 }
 
 #pragma mark - Data mutation
@@ -396,10 +441,12 @@ static void initialize(Class *clazz) {
   ((DataInterface *) clazz->interface)->dataWithBytes = dataWithBytes;
   ((DataInterface *) clazz->interface)->dataWithConstMemory = dataWithConstMemory;
   ((DataInterface *) clazz->interface)->dataWithContentsOfFile = dataWithContentsOfFile;
+  ((DataInterface *) clazz->interface)->dataWithStream = dataWithStream;
   ((DataInterface *) clazz->interface)->dataWithMemory = dataWithMemory;
   ((DataInterface *) clazz->interface)->initWithBytes = initWithBytes;
   ((DataInterface *) clazz->interface)->initWithConstMemory = initWithConstMemory;
   ((DataInterface *) clazz->interface)->initWithContentsOfFile = initWithContentsOfFile;
+  ((DataInterface *) clazz->interface)->initWithStream = initWithStream;
   ((DataInterface *) clazz->interface)->initWithMemory = initWithMemory;
   ((DataInterface *) clazz->interface)->appendBytes = appendBytes;
   ((DataInterface *) clazz->interface)->appendData = appendData;
@@ -410,6 +457,7 @@ static void initialize(Class *clazz) {
   ((DataInterface *) clazz->interface)->initWithData = initWithData;
   ((DataInterface *) clazz->interface)->setLength = setLength;
   ((DataInterface *) clazz->interface)->writeToFile = writeToFile;
+  ((DataInterface *) clazz->interface)->writeToStream = writeToStream;
 }
 
 /**

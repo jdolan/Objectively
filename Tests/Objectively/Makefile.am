@@ -22,11 +22,13 @@ TESTS = \
 	Object \
 	OperationQueue \
 	PointerArray \
+	Process \
 	Regexp \
 	Resource \
 	Set \
 	String \
 	StringReader \
+	Stream \
 	Thread \
 	ThreadPool \
 	URLCache \

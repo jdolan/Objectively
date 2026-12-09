@@ -54,11 +54,13 @@ Tests/Objectively/Number
 Tests/Objectively/Object
 Tests/Objectively/OperationQueue
 Tests/Objectively/PointerArray
+Tests/Objectively/Process
 Tests/Objectively/Regexp
 Tests/Objectively/RESTClient
 Tests/Objectively/Resource
 Tests/Objectively/Set
 Tests/Objectively/String
+Tests/Objectively/Stream
 Tests/Objectively/StringReader
 Tests/Objectively/Thread
 Tests/Objectively/URL
