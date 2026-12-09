@@ -89,15 +89,16 @@ struct FileDescriptorInterface {
   int (*fcntl)(FileDescriptor *self, int command, int argument);
 
   /**
-   * @fn FileDescriptor *FileDescriptor::initWithHandle(FileDescriptor *self, FileHandle handle, bool closeOnExec)
-   * @brief Initializes a FileDescriptor with an owned native endpoint.
+   * @fn FileDescriptor *FileDescriptor::initWithHandle(FileDescriptor *self, FileHandle handle)
+   * @brief Initializes a FileDescriptor, taking ownership of a native endpoint.
    * @param self The FileDescriptor.
    * @param handle The native file descriptor or handle.
-   * @param closeOnExec Whether the endpoint is excluded from child processes.
+   * @remarks Whether child processes inherit the endpoint is left unchanged.
+   * File and Pipe create their endpoints non-inheritable.
    * @return The initialized FileDescriptor, or `NULL` on error.
    * @memberof FileDescriptor
    */
-  FileDescriptor *(*initWithHandle)(FileDescriptor *self, FileHandle handle, bool closeOnExec);
+  FileDescriptor *(*initWithHandle)(FileDescriptor *self, FileHandle handle);
 
   /**
    * @fn bool FileDescriptor::isOpen(const FileDescriptor *self)

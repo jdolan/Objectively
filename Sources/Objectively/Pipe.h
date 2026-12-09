@@ -82,16 +82,15 @@ struct PipeInterface {
   void (*closeWrite)(Pipe *self);
 
   /**
-   * @fn Pipe *Pipe::init(Pipe *self, bool readCloseOnExec,
-   * bool writeCloseOnExec)
+   * @fn Pipe *Pipe::init(Pipe *self)
    * @brief Initializes a new operating system pipe.
    * @param self The Pipe.
-   * @param readCloseOnExec If true, close the read endpoint on exec or spawn.
-   * @param writeCloseOnExec If true, close the write endpoint on exec or spawn.
+   * @remarks Neither endpoint is inherited by child processes. Process
+   * redirects the endpoints it hands to its child explicitly.
    * @return The initialized Pipe, or `NULL` on error.
    * @memberof Pipe
    */
-  Pipe *(*init)(Pipe *self, bool readCloseOnExec, bool writeCloseOnExec);
+  Pipe *(*init)(Pipe *self);
 
   /**
    * @fn bool Pipe::isReadable(const Pipe *self)

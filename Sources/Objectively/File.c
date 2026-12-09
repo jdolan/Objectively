@@ -203,7 +203,7 @@ static File *initWithPath(File *self, const char *path, FileMode mode) {
   }
 
   const FileHandle handle = openPath(path, mode);
-  FileDescriptor *descriptor = $(alloc(FileDescriptor), initWithHandle, handle, true);
+  FileDescriptor *descriptor = $(alloc(FileDescriptor), initWithHandle, handle);
   if (!descriptor) {
     return release(self);
   }

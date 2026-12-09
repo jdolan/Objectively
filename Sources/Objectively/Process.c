@@ -8,11 +8,20 @@
  */
 
 #include <assert.h>
-#include <stdlib.h>
-#include <string.h>
 
-#include "Array.h"
-#include "File.h"
+#if defined(_WIN32)
+#include <string.h>
+#include <Windows.h>
+#else
+#include <errno.h>
+#include <signal.h>
+#include <spawn.h>
+#include <sys/wait.h>
+#include <unistd.h>
+
+extern char **environ;
+#endif
+
 #include "Pipe.h"
 #include "PipeStream.h"
 #include "Process.h"
@@ -20,24 +29,12 @@
 
 #define _Class _Process
 
-extern bool Process_Spawn(Process *self);
-extern bool Process_Kill(Process *self, bool force);
-extern bool Process_Wait(Process *self, bool block, int *exitCode);
-
-void Process_ClosePipes(Process *self) {
-  self->inputPipe = release(self->inputPipe);
-  self->outputPipe = release(self->outputPipe);
-  self->errorPipe = release(self->errorPipe);
-}
-
 #pragma mark - Object
 
 /**
  * @see Object::copy(const Object *)
  */
 static Object *copy(const Object *self) {
-
-  (void) self;
   return NULL;
 }
 
@@ -47,101 +44,153 @@ static Object *copy(const Object *self) {
 static void dealloc(Object *self) {
 
   Process *this = (Process *) self;
-  if (this->pid && !this->isWaited) {
-    $(this, kill, true);
+
+  if ($(this, isRunning)) {
+    $(this, kill);
     $(this, wait, true);
   }
 
-  this->input = release(this->input);
-  this->output = release(this->output);
-  this->error = release(this->error);
+  release(this->input);
+  release(this->output);
+  release(this->error);
 
-  Process_ClosePipes(this);
-
-  if (this->args) {
-    for (size_t i = 0; this->args[i]; i++) {
-      free(this->args[i]);
-    }
-    free(this->args);
+#if defined(_WIN32)
+  if (this->handle) {
+    CloseHandle(this->handle);
   }
-
-  free(this->data);
+#endif
 
   super(Object, self, dealloc);
 }
 
 #pragma mark - Process
 
+#if defined(_WIN32)
+
 /**
- * @fn Array *Process::arguments(const Process *self)
- * @memberof Process
+ * @brief Quotes `args` into a command line that the child splits back into `args`.
  */
-static Array *arguments(const Process *self) {
+static String *commandLine(const char * const *args) {
 
-  Array *array = $(alloc(Array), init);
-  if (!array) {
-    return NULL;
-  }
+  String *string = $(alloc(String), init);
+  assert(string);
 
-  for (size_t i = 0; self->args[i]; i++) {
-    String *arg = str(self->args[i]);
-    if (!arg) {
-      return release(array);
+  for (size_t i = 0; args[i]; i++) {
+    const char *arg = args[i];
+    if (i) {
+      $(string, appendCharacters, " ");
     }
-    $(array, addObject, arg);
-    release(arg);
+
+    if (*arg && !strpbrk(arg, " \t\n\v\"")) {
+      $(string, appendCharacters, arg);
+      continue;
+    }
+
+    $(string, appendCharacters, "\"");
+    while (true) {
+      size_t backslashes = strspn(arg, "\\");
+      arg += backslashes;
+
+      // backslashes are literal, unless they precede a quote
+      if (*arg == '"' || *arg == '\0') {
+        backslashes = backslashes * 2 + (*arg == '"');
+      }
+      while (backslashes--) {
+        $(string, appendCharacters, "\\");
+      }
+
+      if (*arg == '\0') {
+        break;
+      }
+      $(string, appendFormat, "%c", *arg++);
+    }
+    $(string, appendCharacters, "\"");
   }
 
-  return array;
+  return string;
 }
+
+#endif
 
 /**
  * @fn Process *Process::initWithArguments(Process *self, const char * const *args)
  * @memberof Process
  */
-static Process *initWithArgs(Process *self, const char * const *args) {
+static Process *initWithArguments(Process *self, const char * const *args) {
 
   assert(args);
   assert(args[0]);
 
   self = (Process *) super(Object, self, init);
   if (self) {
-    size_t count = 0;
-    while (args[count]) {
-      count++;
-    }
 
-    self->args = calloc(count + 1, sizeof(*self->args));
-    assert(self->args);
-
-    for (size_t i = 0; i < count; i++) {
-      self->args[i] = strdup(args[i]);
-      assert(self->args[i]);
-    }
-
-    self->pid = 0;
     self->exitCode = -1;
 
-    if (!Process_Spawn(self)) {
-      return release(self);
+    Pipe *input = $(alloc(Pipe), init);
+    assert(input);
+
+    self->input = (Stream *) $(alloc(PipeStream), initWithFile, input->write);
+    assert(self->input);
+
+    Pipe *output = $(alloc(Pipe), init);
+    assert(output);
+
+    self->output = (Stream *) $(alloc(PipeStream), initWithFile, output->read);
+    assert(self->output);
+
+    Pipe *error = $(alloc(Pipe), init);
+    assert(error);
+
+    self->error = (Stream *) $(alloc(PipeStream), initWithFile, error->read);
+    assert(self->error);
+
+#if defined(_WIN32)
+    STARTUPINFOA startup = {
+      .cb = sizeof(startup),
+      .dwFlags = STARTF_USESTDHANDLES,
+      .hStdInput = input->read->descriptor->handle,
+      .hStdOutput = output->write->descriptor->handle,
+      .hStdError = error->write->descriptor->handle,
+    };
+
+    SetHandleInformation(startup.hStdInput, HANDLE_FLAG_INHERIT, HANDLE_FLAG_INHERIT);
+    SetHandleInformation(startup.hStdOutput, HANDLE_FLAG_INHERIT, HANDLE_FLAG_INHERIT);
+    SetHandleInformation(startup.hStdError, HANDLE_FLAG_INHERIT, HANDLE_FLAG_INHERIT);
+
+    String *line = commandLine(args);
+
+    PROCESS_INFORMATION info;
+    if (CreateProcessA(NULL, line->chars, NULL, NULL, TRUE, 0, NULL, NULL, &startup, &info)) {
+      CloseHandle(info.hThread);
+      self->handle = info.hProcess;
+      self->pid = (Pid) info.dwProcessId;
     }
 
-    self->input = (Stream *) $(alloc(PipeStream), initWithFile, self->inputPipe->write);
-    if (!self->input) {
-      return release(self);
+    release(line);
+#else
+    posix_spawn_file_actions_t actions;
+    const int err = posix_spawn_file_actions_init(&actions)
+      || posix_spawn_file_actions_adddup2(&actions, input->read->descriptor->handle, STDIN_FILENO)
+      || posix_spawn_file_actions_adddup2(&actions, output->write->descriptor->handle, STDOUT_FILENO)
+      || posix_spawn_file_actions_adddup2(&actions, error->write->descriptor->handle, STDERR_FILENO);
+    assert(err == 0);
+
+    pid_t pid;
+    if (posix_spawnp(&pid, args[0], &actions, NULL, (char * const *) args, environ) == 0) {
+      self->pid = (Pid) pid;
     }
 
-    self->output = (Stream *) $(alloc(PipeStream), initWithFile, self->outputPipe->read);
-    if (!self->output) {
-      return release(self);
-    }
+    posix_spawn_file_actions_destroy(&actions);
+#endif
 
-    self->error = (Stream *) $(alloc(PipeStream), initWithFile, self->errorPipe->read);
-    if (!self->error) {
-      return release(self);
-    }
+    // the child holds its own ends of the pipes now, so close ours
+    release(input);
+    release(output);
+    release(error);
 
-    Process_ClosePipes(self);
+    if (!self->pid) {
+      self = release(self);
+    }
   }
 
   return self;
@@ -152,50 +201,68 @@ static Process *initWithArgs(Process *self, const char * const *args) {
  * @memberof Process
  */
 static bool isRunning(const Process *self) {
-
-  if (!self->pid || self->isWaited) {
-    return false;
-  }
-
-  return !$( (Process *) self, wait, false);
+  return !$((Process *) self, wait, false);
 }
 
 /**
- * @fn bool Process::kill(Process *self, bool force)
+ * @fn bool Process::kill(Process *self)
  * @memberof Process
  */
-static bool terminate(Process *self, bool force) {
+static bool killProcess(Process *self) {
 
-  if (!self->pid || self->isWaited) {
+  if (!self->pid) {
     return false;
   }
 
-  return Process_Kill(self, force);
+  if (self->didWait) {
+    return false;
+  }
+
+#if defined(_WIN32)
+  return TerminateProcess(self->handle, 1);
+#else
+  return kill((pid_t) self->pid, SIGKILL) == 0;
+#endif
 }
 
 /**
  * @fn bool Process::wait(Process *self, bool block)
  * @memberof Process
  */
-static bool waitForExit(Process *self, bool block) {
+static bool waitProcess(Process *self, bool block) {
 
   if (!self->pid) {
-    return false;
-  }
-
-  if (self->isWaited) {
     return true;
   }
 
-  int code;
-  if (!Process_Wait(self, block, &code)) {
+  if (self->didWait) {
+    return true;
+  }
+
+#if defined(_WIN32)
+  DWORD code;
+  if (WaitForSingleObject(self->handle, block ? INFINITE : 0) != WAIT_OBJECT_0 ||
+      !GetExitCodeProcess(self->handle, &code)) {
     return false;
   }
 
-  self->exitCode = code;
-  self->isWaited = true;
+  self->exitCode = (int) code;
+#else
+  int status;
+  pid_t pid;
+  do {
+    pid = waitpid((pid_t) self->pid, &status, block ? 0 : WNOHANG);
+  } while (pid == -1 && errno == EINTR);
 
-  return true;
+  if (pid != (pid_t) self->pid) {
+    return false;
+  }
+
+  self->exitCode = WIFEXITED(status) ? WEXITSTATUS(status) : -WTERMSIG(status);
+#endif
+
+  self->didWait = true;
+  return self->didWait;
 }
 
 #pragma mark - Class lifecycle
@@ -210,11 +277,10 @@ static void initialize(Class *clazz) {
   object->dealloc = dealloc;
 
   ProcessInterface *process = (ProcessInterface *) clazz->interface;
-  process->arguments = arguments;
-  process->initWithArguments = initWithArgs;
+  process->initWithArguments = initWithArguments;
   process->isRunning = isRunning;
-  process->kill = terminate;
-  process->wait = waitForExit;
+  process->kill = killProcess;
+  process->wait = waitProcess;
 }
 
 /**

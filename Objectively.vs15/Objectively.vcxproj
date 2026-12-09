@@ -121,8 +121,6 @@
     <ClCompile Include="..\Sources\Objectively\Pipe.c" />
     <ClCompile Include="..\Sources\Objectively\PipeStream.c" />
     <ClCompile Include="..\Sources\Objectively\Process.c" />
-    <ClCompile Include="..\Sources\Objectively\Process+POSIX.c" />
-    <ClCompile Include="..\Sources\Objectively\Process+Windows.c" />
     <ClCompile Include="..\Sources\Objectively\Regexp.c" />
     <ClCompile Include="..\Sources\Objectively\RESTClient.c" />
     <ClCompile Include="..\Sources\Objectively\Resource.c" />

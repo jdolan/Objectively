@@ -9,7 +9,6 @@
 
 #pragma once
 
-#include <Objectively/Array.h>
 #include <Objectively/Stream.h>
 
 /**
@@ -24,7 +23,6 @@
 
 typedef struct Process Process;
 typedef struct ProcessInterface ProcessInterface;
-typedef struct Pipe Pipe;
 
 /**
  * @brief A portable operating system process identifier.
@@ -50,47 +48,21 @@ struct Process {
   ProcessInterface *interface[0];
 
   /**
-   * @brief The owned, NULL-terminated process arguments.
+   * @brief The native process handle (Windows only).
    * @private
    */
-  char **args;
+  ident handle;
 
   /**
-   * @brief Platform-specific native process state, or `NULL` if unused.
-   * @private
-   */
-  ident data;
-
-  /**
-   * @brief The operating system process identifier, or `0` before launch.
-   * @details This is the authoritative indicator that the child was
-   * launched. Platform backends may additionally populate `data` with their
-   * own native state.
+   * @brief The operating system process identifier.
    */
   Pid pid;
 
   /**
-   * @brief The process exit code, or `-1` until the process is reaped.
+   * @brief The process exit code, or the negated signal number if a signal
+   * terminated the child, valid once Process::wait returns `true`.
    */
   int exitCode;
-
-  /**
-   * @brief The transient standard error pipe.
-   * @private
-   */
-  Pipe *errorPipe;
-
-  /**
-   * @brief The child's standard error stream.
-   * @ownership The Process owns this stream.
-   */
-  Stream *error;
-
-  /**
-   * @brief The transient standard input pipe.
-   * @private
-   */
-  Pipe *inputPipe;
 
   /**
    * @brief The child's standard input stream.
@@ -99,22 +71,22 @@ struct Process {
   Stream *input;
 
   /**
-   * @brief The transient standard output pipe.
-   * @private
-   */
-  Pipe *outputPipe;
-
-  /**
    * @brief The child's standard output stream.
    * @ownership The Process owns this stream.
    */
   Stream *output;
 
   /**
+   * @brief The child's standard error stream.
+   * @ownership The Process owns this stream.
+   */
+  Stream *error;
+
+  /**
    * @brief Whether the child has been reaped.
    * @private
    */
-  bool isWaited;
+  bool didWait;
 };
 
 struct ProcessInterface {
@@ -125,32 +97,22 @@ struct ProcessInterface {
   ObjectInterface objectInterface;
 
   /**
-   * @fn Array *Process::arguments(const Process *self)
-   * @brief Returns a copy of the process arguments.
-   * @param self The Process.
-   * @return A new Array of String objects, or `NULL` on error.
-   * @memberof Process
-   */
-  Array *(*arguments)(const Process *self);
-
-  /**
    * @fn Process *Process::initWithArguments(Process *self, const char * const *args)
-   * @brief Initializes a Process with a copied argument vector.
+   * @brief Initializes a Process, starting the child.
    * @param self The Process.
-   * @param args A non-empty, NULL-terminated argument vector.
-   * @remarks The child is started before this method returns. If the child
-   * cannot be started, the initializer returns `NULL`.
+   * @param args A non-empty, NULL-terminated argument vector. The first
+   * argument names the program, which is resolved through `PATH`.
    * @remarks The child's standard streams are always redirected to `input`,
    * `output`, and `error`. Callers must consume or close the readable streams
    * to prevent the child from blocking when the pipe buffers fill.
-   * @return The initialized Process, or `NULL` on error.
+   * @return The initialized Process, or `NULL` if the child could not be started.
    * @memberof Process
    */
   Process *(*initWithArguments)(Process *self, const char * const *args);
 
   /**
    * @fn bool Process::isRunning(const Process *self)
-   * @brief Checks whether the child is started and has not exited.
+   * @brief Checks whether the child has not yet exited.
    * @param self The Process.
    * @return `true` while the child is running, otherwise `false`.
    * @memberof Process
@@ -158,27 +120,21 @@ struct ProcessInterface {
   bool (*isRunning)(const Process *self);
 
   /**
-   * @fn bool Process::kill(Process *self, bool force)
-   * @brief Terminates the child.
+   * @fn bool Process::kill(Process *self)
+   * @brief Terminates the child immediately.
    * @param self The Process.
-   * @param force If true, terminate immediately; otherwise request graceful termination.
-   * @remarks Windows does not provide a graceful termination request through
-   * this interface, so `false` returns `false` without terminating the child.
-   * @return `true` if the termination request was sent, otherwise `false`.
+   * @return `true` if the child was signaled, otherwise `false`.
    * @memberof Process
    */
-  bool (*kill)(Process *self, bool force);
+  bool (*kill)(Process *self);
 
   /**
    * @fn bool Process::wait(Process *self, bool block)
-   * @brief Reaps the child process.
+   * @brief Reaps the child, storing its exit code in `exitCode`.
    * @param self The Process.
-   * @param block If true, wait until the child exits; otherwise return immediately
-   * while it is still running.
-   * @return `true` when the child has exited and has been reaped, otherwise `false`.
-   * @remarks A non-blocking wait returns `false` while the child is still
-   * running or when the operating system reports a wait error. Once reaped,
-   * subsequent calls return `true` and may return the stored exit code.
+   * @param block If true, wait until the child exits; otherwise return
+   * immediately while it is still running.
+   * @return `true` once the child has exited and been reaped, otherwise `false`.
    * @memberof Process
    */
   bool (*wait)(Process *self, bool block);

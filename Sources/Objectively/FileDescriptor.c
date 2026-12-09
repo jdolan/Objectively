@@ -83,30 +83,16 @@ static int fcntlDescriptor(FileDescriptor *self, int command, int argument) {
 }
 
 /**
- * @fn FileDescriptor *FileDescriptor::initWithHandle(FileDescriptor *self, FileHandle handle, bool closeOnExec)
+ * @fn FileDescriptor *FileDescriptor::initWithHandle(FileDescriptor *self, FileHandle handle)
  * @memberof FileDescriptor
  */
-static FileDescriptor *initWithHandle(FileDescriptor *self, FileHandle handle, bool closeOnExec) {
+static FileDescriptor *initWithHandle(FileDescriptor *self, FileHandle handle) {
 
   self = (FileDescriptor *) super(Object, self, init);
   if (self) {
-
     self->handle = handle;
     if (!$(self, isOpen)) {
       return release(self);
-    }
-
-    if (closeOnExec) {
-#if defined(_WIN32)
-      if (!SetHandleInformation(self->handle, HANDLE_FLAG_INHERIT, 0)) {
-        return release(self);
-      }
-#else
-      const int flags = $(self, fcntl, F_GETFD, 0);
-      if (flags == -1 || $(self, fcntl, F_SETFD, flags | FD_CLOEXEC) == -1) {
-        return release(self);
-      }
-#endif
     }
   }
 

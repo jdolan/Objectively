@@ -11,6 +11,7 @@
 #include <string.h>
 
 #if !defined(_WIN32)
+ #include <signal.h>
  #include <unistd.h>
 #endif
 
@@ -26,13 +27,6 @@ START_TEST(pipes) {
   Process *process = $(alloc(Process), initWithArguments, args);
   ck_assert_ptr_ne(NULL, process);
   ck_assert(process->pid != 0);
-
-  Array *arguments = $(process, arguments);
-  ck_assert_ptr_ne(NULL, arguments);
-  ck_assert_int_eq((sizeof(args) / sizeof(*args)) - 1, arguments->count);
-  String *firstArgument = $(arguments, objectAtIndex, 0);
-  ck_assert_str_eq(args[0], firstArgument->chars);
-  release(arguments);
 
   ck_assert($(process, isRunning));
 
@@ -90,10 +84,14 @@ START_TEST(killProcess) {
   Process *process = $(alloc(Process), initWithArguments, args);
   ck_assert_ptr_ne(NULL, process);
   ck_assert($(process, isRunning));
-  ck_assert($(process, kill, true));
+  ck_assert($(process, kill));
 
   ck_assert($(process, wait, true));
+#if defined(_WIN32)
   ck_assert(process->exitCode != 0);
+#else
+  ck_assert_int_eq(-SIGKILL, process->exitCode);
+#endif
 
   ck_assert_int_eq(0, $(process->input, write, "x", 1));
   ck_assert_int_eq(StreamStatusError, process->input->status);

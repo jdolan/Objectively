@@ -12,33 +12,13 @@
 #if defined(_WIN32)
 #include <Windows.h>
 #else
+#include <fcntl.h>
 #include <unistd.h>
 #endif
 
 #include "Pipe.h"
 
 #define _Class _Pipe
-
-/**
- * @brief Creates a pipe (pair of descriptors) in the platform-specific way.
- */
-static bool createPipe(FileHandle *readHandle, FileHandle *writeHandle) {
-#if defined(_WIN32)
-  SECURITY_ATTRIBUTES attributes = {
-    .nLength = sizeof(attributes),
-    .bInheritHandle = TRUE,
-  };
-  return CreatePipe(readHandle, writeHandle, &attributes, 0) != 0;
-#else
-  int descriptors[2];
-  if (pipe(descriptors) != 0) {
-    return false;
-  }
-  *readHandle = descriptors[0];
-  *writeHandle = descriptors[1];
-  return true;
-#endif
-}
 
 /**
  * @see Object::copy(const Object *)
@@ -86,23 +66,31 @@ static void closeWrite(Pipe *self) {
 }
 
 /**
- * @fn Pipe *Pipe::init(Pipe *self, bool readCloseOnExec, bool writeCloseOnExec)
+ * @fn Pipe *Pipe::init(Pipe *self)
  * @memberof Pipe
  */
-static Pipe *init(Pipe *self, bool readCloseOnExec, bool writeCloseOnExec) {
+static Pipe *init(Pipe *self) {
 
   self = (Pipe *) super(Object, self, init);
   if (self) {
 
-    FileHandle r, w;
-    if (!createPipe(&r, &w)) {
+    FileHandle handles[2];
+#if defined(_WIN32)
+    if (!CreatePipe(&handles[0], &handles[1], NULL, 0)) {
       return release(self);
     }
+#else
+    if (pipe(handles) == -1) {
+      return release(self);
+    }
+    fcntl(handles[0], F_SETFD, FD_CLOEXEC);
+    fcntl(handles[1], F_SETFD, FD_CLOEXEC);
+#endif
 
-    FileDescriptor *read = $(alloc(FileDescriptor), initWithHandle, r, readCloseOnExec);
+    FileDescriptor *read = $(alloc(FileDescriptor), initWithHandle, handles[0]);
     assert(read);
 
-    FileDescriptor *write = $(alloc(FileDescriptor), initWithHandle, w, writeCloseOnExec);
+    FileDescriptor *write = $(alloc(FileDescriptor), initWithHandle, handles[1]);
     assert(write);
 
     self->read = $(alloc(File), initWithDescriptor, read, FileReadable);

@@ -132,7 +132,7 @@ START_TEST(fileModes) {
 
 START_TEST(pipe) {
 
-  Pipe *pipe = $(alloc(Pipe), init, true, true);
+  Pipe *pipe = $(alloc(Pipe), init);
   ck_assert_ptr_ne(NULL, pipe);
   ck_assert($(pipe, isReadable));
   ck_assert($(pipe, isWritable));
