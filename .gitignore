@@ -54,6 +54,7 @@ Tests/Objectively/Number
 Tests/Objectively/Object
 Tests/Objectively/OperationQueue
 Tests/Objectively/PointerArray
+Tests/Objectively/Process
 Tests/Objectively/Regexp
 Tests/Objectively/RESTClient
 Tests/Objectively/Resource
