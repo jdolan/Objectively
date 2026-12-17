@@ -24,6 +24,8 @@
 #include <check.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/mman.h>
+#include <unistd.h>
 
 #include "Objectively.h"
 
@@ -603,6 +605,172 @@ START_TEST(json_object_properties) {
 
 } END_TEST
 
+/**
+ * @brief Parses `text`, which the parsed Data does not own.
+ */
+static ident parse(JSONContext *ctx, const char *text) {
+
+  Data *data = $$(Data, dataWithConstMemory, (ident) text, strlen(text));
+  ident obj = $(ctx, objectFromData, data, 0);
+  release(data);
+
+  return obj;
+}
+
+/**
+ * @return `text`, parsed and written again with sorted keys, or `NULL` if it does not parse.
+ */
+static char *reparse(const char *text) {
+
+  JSONContext *ctx = $(alloc(JSONContext), init);
+
+  char *chars = NULL;
+
+  ident obj = parse(ctx, text);
+  if (obj) {
+    Data *data = $(ctx, dataFromObject, obj, JSON_WRITE_SORTED);
+    chars = strndup((const char *) data->bytes, data->length);
+    release(data);
+    release(obj);
+  }
+
+  release(ctx);
+  return chars;
+}
+
+/**
+ * @brief Verifies what the parser accepts beyond standard JSON: comments wherever whitespace may
+ * stand, missing and trailing commas, a byte order mark, and a leading `+` or `.` in a number.
+ */
+START_TEST(json_lax) {
+
+  static const struct {
+    const char *text, *expected;
+  } cases[] = {
+    { "{\"a\": 1, // one\n \"b\": 2}", "{\"a\": 1, \"b\": 2}" },
+    { "[1, 2 // was 3\n]", "[1, 2]" },
+    { "{\"a\": // about 2\n 1}", "{\"a\": 1}" },
+    { "{\"a\": /* the \"real\" one, ends } */ 1}", "{\"a\": 1}" },
+    { "{\"a\": 1, // the \"real\" one, ends }\n \"b\": 2}", "{\"a\": 1, \"b\": 2}" },
+    { "// before\n{\"a\": 1} // after", "{\"a\": 1}" },
+    { "{\"a\": 1 \"b\": [1 2]}", "{\"a\": 1, \"b\": [1, 2]}" },
+    { "{\"a\": [1, 2,], \"b\": 3,}", "{\"a\": [1, 2], \"b\": 3}" },
+    { "\xEF\xBB\xBF{\"a\": 1}", "{\"a\": 1}" },
+    { "[+1, .5, 2., -3e2]", "[1, 0.5, 2, -300]" },
+  };
+
+  for (size_t i = 0; i < lengthof(cases); i++) {
+    char *actual = reparse(cases[i].text);
+    char *expected = reparse(cases[i].expected);
+    ck_assert_msg(actual != NULL, "failed to parse %s", cases[i].text);
+    ck_assert_str_eq(expected, actual);
+    free(actual);
+    free(expected);
+  }
+
+} END_TEST
+
+/**
+ * @brief Verifies that empty strings, as keys and as values, are read and written with sorted keys.
+ */
+START_TEST(json_empty_strings) {
+
+  char *actual = reparse("{\"b\": \"\", \"\": [\"\", \"a\"], \"a\": {\"\": 1}}");
+  ck_assert_ptr_ne(NULL, actual);
+  ck_assert_str_eq("{\"\": [\"\",\"a\"],\"a\": {\"\": 1},\"b\": \"\"}", actual);
+  free(actual);
+
+} END_TEST
+
+/**
+ * @brief Verifies that anything else is an error, at the line and column at which it was found.
+ */
+START_TEST(json_strict) {
+
+  static const struct {
+    const char *text, *error;
+  } cases[] = {
+    { "{mass: 705}", "line 1, column 2: expected a key or '}', found 'm'" },
+    { "{\"mass\": 7O5}", "line 1, column 11: expected a key or '}', found 'O'" },
+    { "{\"faction\": entente}", "line 1, column 13: expected a value, found 'e'" },
+    { "{\"a\" 1}", "line 1, column 6: expected ':' after a key, found '1'" },
+    { "{\n  \"a\": 1,\n  \"b\": [1, 2", "line 3, column 8: unterminated array" },
+    { "{\"a\": 1", "line 1, column 1: unterminated object" },
+    { "{\"a\": \"abc", "line 1, column 7: unterminated string" },
+    { "{\"a\": 1}}", "line 1, column 9: expected the end of the input, found '}'" },
+    { "[1, /* note", "line 1, column 5: unterminated comment" },
+    { "{\"a\": nan}", "line 1, column 7: expected 'null'" },
+    { "[1.2.3]", "line 1, column 2: invalid number '1.2.3'" },
+    { "[\"\\x\"]", "line 1, column 3: invalid escape" },
+    { "[\"\\u12G4\"]", "line 1, column 3: invalid \\u escape" },
+    { "  ", "line 1, column 3: expected a value, found the end of the input" },
+  };
+
+  for (size_t i = 0; i < lengthof(cases); i++) {
+    JSONContext *ctx = $(alloc(JSONContext), init);
+
+    ident obj = parse(ctx, cases[i].text);
+    ck_assert_msg(obj == NULL, "parsed %s", cases[i].text);
+
+    ck_assert_ptr_ne(NULL, ctx->errors);
+    ck_assert_int_eq(1, (int) ctx->errors->count);
+
+    const Error *error = $(ctx->errors, firstObject);
+    ck_assert_str_eq(cases[i].error, error->message->chars);
+
+    release(ctx);
+  }
+
+} END_TEST
+
+/**
+ * @brief Verifies that the parser reads no further than the end of its input, however the input
+ * ends, by placing it at the end of a page that is followed by one that may not be read.
+ */
+START_TEST(json_bounds) {
+
+  static const struct {
+    const char *text;
+    bool parses;
+  } cases[] = {
+    { "{\"a\": 1, \"b\": [1, 2", false },
+    { "{\"a\" 1", false },
+    { "{\"a\": \"abc", false },
+    { "[\"\\u12", false },
+    { "[1, /* note", false },
+    { "[1, //", false },
+    { "tru", false },
+    { "-", false },
+    { "12", true },
+    { "{\"a\": 1}", true },
+  };
+
+  const size_t page = (size_t) sysconf(_SC_PAGESIZE);
+
+  uint8_t *mem = mmap(NULL, page * 2, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANON, -1, 0);
+  ck_assert(mem != MAP_FAILED);
+  ck_assert_int_eq(0, mprotect(mem + page, page, PROT_NONE));
+
+  for (size_t i = 0; i < lengthof(cases); i++) {
+    const size_t length = strlen(cases[i].text);
+    uint8_t *bytes = mem + page - length;
+    memcpy(bytes, cases[i].text, length);
+
+    JSONContext *ctx = $(alloc(JSONContext), init);
+    Data *data = $$(Data, dataWithConstMemory, bytes, length);
+
+    ident obj = $(ctx, objectFromData, data, 0);
+    ck_assert_msg((obj != NULL) == cases[i].parses, "%s", cases[i].text);
+
+    release(obj);
+    release(data);
+    release(ctx);
+  }
+
+  munmap(mem, page * 2);
+
+} END_TEST
+
 int main(int argc, char **argv) {
 
   if (argc == 2) {
@@ -619,6 +787,10 @@ int main(int argc, char **argv) {
   tcase_add_test(tcase, json_nested_callbacks);
   tcase_add_test(tcase, json_Frag);
   tcase_add_test(tcase, json_object_properties);
+  tcase_add_test(tcase, json_lax);
+  tcase_add_test(tcase, json_empty_strings);
+  tcase_add_test(tcase, json_strict);
+  tcase_add_test(tcase, json_bounds);
 
   Suite *suite = suite_create("Json");
   suite_add_tcase(suite, tcase);

@@ -156,10 +156,15 @@ struct JSONContextInterface {
   /**
    * @fn ident JSONContext::objectFromData(JSONContext *self, const Data *data, int options)
    * @brief Parses a JSON Data buffer into an Objectively object graph.
+   * @details Beyond standard JSON, the parser accepts line (`//`) and block comments wherever
+   *   whitespace may stand, commas that are missing or trail the last element, a leading `+` or `.`
+   *   in a number, and a UTF-8 byte order mark. It accepts nothing else: anything unexpected, such
+   *   as an unquoted key or a stray letter in a number, is an error, and so is anything after the
+   *   root value. The error, in `errors`, gives the line and column at which parsing failed.
    * @param self The JSONContext.
    * @param data The JSON Data to parse.
    * @param options Reserved; pass 0.
-   * @return The root Object (Dictionary or Array), or `NULL` on parse error.
+   * @return The root value, or `NULL` on parse error.
    * @memberof JSONContext
    */
   ident (*objectFromData)(JSONContext *self, const Data *data, int options);

@@ -22,6 +22,8 @@
  */
 
 #include <assert.h>
+#include <ctype.h>
+#include <stdarg.h>
 #include <stddef.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -280,79 +282,155 @@ static void writeElement(JSONWriter *writer, const ident obj) {
 typedef struct {
   const Data *data;
   int options;
-  uint8_t *b;
-  bool error;
+
+  /**
+   * @brief The offset of the next byte to read.
+   */
+  size_t offset;
+
+  /**
+   * @brief The first error, with its line and column, or empty.
+   */
+  char error[256];
 } JSONReader;
 
-static ident readElement(JSONReader *reader);
+static ident readValue(JSONReader *reader);
 
 /**
- * @brief Advances the reader by one byte.
- * @return The next byte, or -1 when the input is exhausted.
+ * @return The next byte, without reading it, or -1 at the end of the input.
  */
-static int readByte(JSONReader *reader) {
+static int peekByte(const JSONReader *reader) {
 
-  if (reader->b) {
-    if (reader->b - reader->data->bytes < reader->data->length) {
-      return (int) *(++(reader->b));
-    }
-  } else {
-    if (reader->data->bytes) {
-      return (int) *(reader->b = reader->data->bytes);
-    }
+  if (reader->offset < reader->data->length) {
+    return reader->data->bytes[reader->offset];
   }
 
   return -1;
 }
 
 /**
- * @brief Advances the reader until one of the bytes in `stop` is found.
- * @return The matched stop byte, or -1 when the input is exhausted.
+ * @return The next byte, or -1 at the end of the input.
  */
-static int readByteUntil(JSONReader *reader, const char *stop) {
+static int readByte(JSONReader *reader) {
 
-  int b;
-
-  while (true) {
-    b = readByte(reader);
-    if (b == -1 || strchr(stop, b)) {
-      break;
-    }
+  const int b = peekByte(reader);
+  if (b != -1) {
+    reader->offset++;
   }
 
   return b;
 }
 
 /**
- * @brief Consumes and validates a fixed byte sequence from `reader`.
- * @return `true` on success, `false` if the input did not match.
+ * @brief Records the reader's first error, at the line and column of its offset.
  */
-static bool consumeBytes(JSONReader *reader, const char *bytes) {
+static void readError(JSONReader *reader, const char *fmt, ...) __attribute__((format(printf, 2, 3)));
+static void readError(JSONReader *reader, const char *fmt, ...) {
 
-  for (size_t i = 1; i < strlen(bytes); i++) {
-    const int b = readByte(reader);
-    if (b != bytes[i]) {
-      reader->error = true;
-      return false;
+  if (*reader->error) {
+    return;
+  }
+
+  size_t line = 1, column = 1;
+  for (size_t i = 0; i < reader->offset && i < reader->data->length; i++) {
+    if (reader->data->bytes[i] == '\n') {
+      line++;
+      column = 1;
+    } else {
+      column++;
     }
   }
 
-  return true;
+  char description[192];
+
+  va_list args;
+  va_start(args, fmt);
+  vsnprintf(description, sizeof(description), fmt, args);
+  va_end(args);
+
+  snprintf(reader->error, sizeof(reader->error), "line %zu, column %zu: %s", line, column, description);
 }
 
 /**
- * @brief Reads a JSON-escaped string from `reader`.
+ * @brief Records that the next byte is not what was expected.
+ */
+static void readUnexpected(JSONReader *reader, const char *expected) {
+
+  const int b = peekByte(reader);
+  if (b == -1) {
+    readError(reader, "expected %s, found the end of the input", expected);
+  } else if (isprint(b)) {
+    readError(reader, "expected %s, found '%c'", expected, b);
+  } else {
+    readError(reader, "expected %s, found byte 0x%02x", expected, b);
+  }
+}
+
+/**
+ * @brief Skips whitespace and comments, and, between elements, commas.
+ * @details Commas are optional, and may trail the last element: nothing is lost by a missing one.
+ * Anything else is left for the caller, which reports it unless it is what comes next.
+ * @param commas True to skip commas too.
+ * @return False if a block comment is not closed.
+ */
+static bool skipSpace(JSONReader *reader, bool commas) {
+
+  while (true) {
+    const int b = peekByte(reader);
+    if (b == ' ' || b == '\t' || b == '\n' || b == '\r' || (commas && b == ',')) {
+      reader->offset++;
+    } else if (b == '/' && reader->offset + 1 < reader->data->length) {
+      const int c = reader->data->bytes[reader->offset + 1];
+      if (c == '/') {
+        while (peekByte(reader) != -1 && peekByte(reader) != '\n') {
+          reader->offset++;
+        }
+      } else if (c == '*') {
+        const size_t start = reader->offset;
+        reader->offset += 2;
+        while (true) {
+          const int d = readByte(reader);
+          if (d == -1) {
+            reader->offset = start;
+            readError(reader, "unterminated comment");
+            return false;
+          }
+          if (d == '*' && peekByte(reader) == '/') {
+            reader->offset++;
+            break;
+          }
+        }
+      } else {
+        return true;
+      }
+    } else {
+      return true;
+    }
+  }
+}
+
+/**
+ * @brief Reads a JSON-escaped string, whose opening quote has been read.
  */
 static String *readString(JSONReader *reader) {
+
+  const size_t start = reader->offset - 1;
 
   Data *buf = $(alloc(Data), init);
 
   while (true) {
     int b = readByte(reader);
-    if (b == -1 || b == '"') {
+    if (b == -1) {
+      reader->offset = start;
+      readError(reader, "unterminated string");
+      release(buf);
+      return NULL;
+    }
+    if (b == '"') {
       break;
     }
     if (b == '\\') {
+      const size_t escape = reader->offset - 1;
       b = readByte(reader);
       switch (b) {
         case '"':  b = '"';  break;
@@ -364,17 +442,17 @@ static String *readString(JSONReader *reader) {
         case 'r':  b = '\r'; break;
         case 't':  b = '\t'; break;
         case 'u': {
-          char hex[5] = {0};
+          unsigned long cp = 0;
           for (int i = 0; i < 4; i++) {
-            int h = readByte(reader);
-            if (h == -1) {
-              reader->error = true;
+            const int h = readByte(reader);
+            if (h == -1 || !isxdigit(h)) {
+              reader->offset = escape;
+              readError(reader, "invalid \\u escape");
               release(buf);
               return NULL;
             }
-            hex[i] = (char) h;
+            cp = cp * 16 + (unsigned long) (isdigit(h) ? h - '0' : tolower(h) - 'a' + 10);
           }
-          unsigned long cp = strtoul(hex, NULL, 16);
           if (cp < 0x80) {
             uint8_t byte = (uint8_t) cp;
             $(buf, appendBytes, &byte, 1);
@@ -395,7 +473,13 @@ static String *readString(JSONReader *reader) {
           continue;
         }
         default:
-          reader->error = true;
+          reader->offset = escape;
+          if (b == -1) {
+            reader->offset = start;
+            readError(reader, "unterminated string");
+          } else {
+            readError(reader, "invalid escape");
+          }
           release(buf);
           return NULL;
       }
@@ -410,109 +494,112 @@ static String *readString(JSONReader *reader) {
 }
 
 /**
- * @brief Reads a JSON number from `reader`.
+ * @brief Reads a JSON number. A leading `+`, or a leading or trailing `.`, is accepted.
  */
 static Number *readNumber(JSONReader *reader) {
 
-  uint8_t *bytes = reader->b;
+  const size_t start = reader->offset;
 
-  uint8_t *end;
-  const double d = strtod((char *) bytes, (char **) &end);
+  char chars[64];
+  size_t length = 0;
 
-  if (end <= bytes) {
-    reader->error = true;
+  while (true) {
+    const int b = peekByte(reader);
+    if (b <= 0 || !strchr("+-.0123456789eE", b)) {
+      break;
+    }
+    if (length == sizeof(chars) - 1) {
+      reader->offset = start;
+      readError(reader, "number too long");
+      return NULL;
+    }
+    chars[length++] = (char) b;
+    reader->offset++;
+  }
+
+  chars[length] = '\0';
+
+  char *end;
+  const double d = strtod(chars, &end);
+
+  if (length == 0 || end != chars + length) {
+    reader->offset = start;
+    readError(reader, "invalid number '%s'", chars);
     return NULL;
   }
 
-  reader->b = end - 1;
   return $$(Number, numberWithValue, d);
 }
 
 /**
- * @brief Reads a JSON boolean from `reader`.
+ * @brief Reads one of the literals `true`, `false` or `null`.
+ * @return The retained value, or `NULL` if the input does not spell its literal.
  */
-static Boole *readBoole(JSONReader *reader) {
+static ident readLiteral(JSONReader *reader, const char *literal, ident value) {
 
-  Boole *boolean = NULL;
+  const size_t length = strlen(literal);
 
-  switch (*reader->b) {
-    case 't':
-      if (!consumeBytes(reader, "true")) {
-        return NULL;
-      }
-      boolean = $$(Boole, True);
-      break;
-    case 'f':
-      if (!consumeBytes(reader, "false")) {
-        return NULL;
-      }
-      boolean = $$(Boole, False);
-      break;
-    default:
-      reader->error = true;
-      return NULL;
+  if (reader->data->length - reader->offset >= length &&
+      memcmp(reader->data->bytes + reader->offset, literal, length) == 0) {
+    reader->offset += length;
+    return retain(value);
   }
 
-  return retain(boolean);
-}
-
-/**
- * @brief Reads a JSON null from `reader`.
- */
-static Null *readNull(JSONReader *reader) {
-
-  if (!consumeBytes(reader, "null")) {
-    return NULL;
-  }
-
-  return retain($$(Null, null));
-}
-
-/**
- * @brief Reads a JSON object key label from `reader`.
- */
-static String *readLabel(JSONReader *reader) {
-
-  const int b = readByteUntil(reader, "\"}");
-  if (b == '"') {
-    return readString(reader);
-  }
-  if (b == '}') {
-    reader->b--;
-  }
-
+  readError(reader, "expected '%s'", literal);
   return NULL;
 }
 
 /**
- * @brief Reads a JSON object (Dictionary) from `reader`.
+ * @brief Reads a JSON object (Dictionary), whose opening brace has been read.
  */
 static Dictionary *readObject(JSONReader *reader) {
 
+  const size_t start = reader->offset - 1;
+
   Dictionary *object = $(alloc(Dictionary), init);
 
-  while (true) {
+  while (skipSpace(reader, true)) {
 
-    String *key = readLabel(reader);
+    const int b = peekByte(reader);
+    if (b == '}') {
+      reader->offset++;
+      return object;
+    }
+
+    if (b == -1) {
+      reader->offset = start;
+      readError(reader, "unterminated object");
+      break;
+    }
+
+    if (b != '"') {
+      readUnexpected(reader, "a key or '}'");
+      break;
+    }
+
+    reader->offset++;
+
+    String *key = readString(reader);
     if (key == NULL) {
-      const int b = readByteUntil(reader, "}");
-      if (b != '}') {
-        reader->error = true;
-      }
       break;
     }
 
-    const int b = readByteUntil(reader, ":");
-    if (b != ':') {
+    if (!skipSpace(reader, false)) {
       release(key);
-      reader->error = true;
       break;
     }
 
-    ident obj = readElement(reader);
-    if (!obj) {
+    if (peekByte(reader) != ':') {
+      readUnexpected(reader, "':' after a key");
       release(key);
-      reader->error = true;
+      break;
+    }
+
+    reader->offset++;
+
+    ident obj = readValue(reader);
+    if (obj == NULL) {
+      release(key);
       break;
     }
 
@@ -522,24 +609,35 @@ static Dictionary *readObject(JSONReader *reader) {
     release(obj);
   }
 
-  return (Dictionary *) object;
+  release(object);
+  return NULL;
 }
 
 /**
- * @brief Reads a JSON array from `reader`.
+ * @brief Reads a JSON array, whose opening bracket has been read.
  */
 static Array *readArray(JSONReader *reader) {
 
+  const size_t start = reader->offset - 1;
+
   Array *array = $(alloc(Array), init);
 
-  while (true) {
+  while (skipSpace(reader, true)) {
 
-    Object *obj = readElement(reader);
+    const int b = peekByte(reader);
+    if (b == ']') {
+      reader->offset++;
+      return array;
+    }
+
+    if (b == -1) {
+      reader->offset = start;
+      readError(reader, "unterminated array");
+      break;
+    }
+
+    Object *obj = readValue(reader);
     if (obj == NULL) {
-      const int b = readByteUntil(reader, "]");
-      if (b != ']') {
-        reader->error = true;
-      }
       break;
     }
 
@@ -547,32 +645,43 @@ static Array *readArray(JSONReader *reader) {
     release(obj);
   }
 
-  return (Array *) array;
+  release(array);
+  return NULL;
 }
 
 /**
- * @brief Reads any JSON element from `reader`.
+ * @brief Reads any JSON value, after any whitespace and comments.
  */
-static ident readElement(JSONReader *reader) {
+static ident readValue(JSONReader *reader) {
 
-  const int b = readByteUntil(reader, "{[\"tfn0123456789.-]}");
-  if (b == '{') {
-    return readObject(reader);
-  } else if (b == '[') {
-    return readArray(reader);
-  } else if (b == '"') {
-    return readString(reader);
-  } else if (b == 't' || b == 'f') {
-    return readBoole(reader);
-  } else if (b == 'n') {
-    return readNull(reader);
-  } else if (b == '.' || b == '-' || isdigit(b)) {
-    return readNumber(reader);
-  } else if (b == ']' || b == '}') {
-    reader->b--;
+  if (!skipSpace(reader, false)) {
+    return NULL;
   }
 
-  return NULL;
+  const int b = peekByte(reader);
+  switch (b) {
+    case '{':
+      reader->offset++;
+      return readObject(reader);
+    case '[':
+      reader->offset++;
+      return readArray(reader);
+    case '"':
+      reader->offset++;
+      return readString(reader);
+    case 't':
+      return readLiteral(reader, "true", $$(Boole, True));
+    case 'f':
+      return readLiteral(reader, "false", $$(Boole, False));
+    case 'n':
+      return readLiteral(reader, "null", $$(Null, null));
+    default:
+      if (b == '+' || b == '-' || b == '.' || isdigit(b)) {
+        return readNumber(reader);
+      }
+      readUnexpected(reader, "a value");
+      return NULL;
+  }
 }
 
 #pragma mark - JSONContext
@@ -684,12 +793,22 @@ static ident objectFromData(JSONContext *self, const Data *data, int options) {
       .options = options
     };
 
-    ident obj = readElement(&reader);
+    if (data->length >= 3 && memcmp(data->bytes, "\xEF\xBB\xBF", 3) == 0) {
+      reader.offset = 3; // a UTF-8 byte order mark
+    }
 
-    if (reader.error) {
-      addError(self, 1, NULL, "JSON parse error");
-      release(obj);
-      return NULL;
+    ident obj = readValue(&reader);
+    if (obj) {
+      if (skipSpace(&reader, false) && peekByte(&reader) != -1) {
+        readUnexpected(&reader, "the end of the input");
+      }
+      if (*reader.error) {
+        obj = release(obj);
+      }
+    }
+
+    if (obj == NULL) {
+      addError(self, 1, NULL, *reader.error ? reader.error : "JSON parse error");
     }
 
     return obj;
