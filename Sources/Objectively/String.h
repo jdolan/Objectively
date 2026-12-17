@@ -80,7 +80,8 @@ struct String {
   StringInterface *interface[0];
 
   /**
-   * @brief The backing null-terminated UTF-8 encoded character array.
+   * @brief The backing null-terminated UTF-8 encoded character array, which is never `NULL`: an
+   * empty String's is `""`.
    */
   char *chars;
 
@@ -302,7 +303,8 @@ struct StringInterface {
    * @fn String *String::initWithMemory(String *self, const ident mem, size_t length)
    * @brief Initializes this String with the specified buffer.
    * @param self The String.
-   * @param mem The dynamically allocated null-terminated, UTF-8 encoded buffer.
+   * @param mem The dynamically allocated null-terminated, UTF-8 encoded buffer, or `NULL` for an
+   * empty String.
    * @param length The length of `mem` in printable characters.
    * @return The initialized String, or `NULL` on error.
    * @remarks The memory will be freed when this String is deallocated.

@@ -290,6 +290,40 @@ START_TEST(string_initWithContentsOfFile) {
 
 } END_TEST
 
+/**
+ * @brief Verifies that an empty String's characters are `""`, never `NULL`, however it is made.
+ */
+START_TEST(string_empty) {
+
+  String *strings[] = {
+    $(alloc(String), init),
+    $(alloc(String), initWithCharacters, ""),
+    $(alloc(String), initWithBytes, (const uint8_t *) "", 0, STRING_ENCODING_UTF8),
+    $(alloc(String), initWithCapacity, 0),
+    $(alloc(String), initWithMemory, NULL, 0),
+    $(alloc(String), initWithFormat, "%s", ""),
+  };
+
+  for (size_t i = 0; i < lengthof(strings); i++) {
+    ck_assert_ptr_ne(NULL, strings[i]->chars);
+    ck_assert_str_eq("", strings[i]->chars);
+    ck_assert_int_eq(0, (int) strings[i]->length);
+    ck_assert_int_eq(OrderSame, StringCompare(strings[0], strings[i]));
+    ck_assert($((Object *) strings[0], isEqual, (Object *) strings[i]));
+  }
+
+  $(strings[0], appendCharacters, "hello");
+  ck_assert_str_eq("hello", strings[0]->chars);
+
+  $(strings[3], appendCharacters, "world");
+  ck_assert_str_eq("world", strings[3]->chars);
+
+  for (size_t i = 0; i < lengthof(strings); i++) {
+    release(strings[i]);
+  }
+
+} END_TEST
+
 
 int main(int argc, char **argv) {
 
@@ -304,6 +338,7 @@ int main(int argc, char **argv) {
   tcase_add_test(tcase, string_initWithBytes);
   tcase_add_test(tcase, string_initWithData);
   tcase_add_test(tcase, string_initWithContentsOfFile);
+  tcase_add_test(tcase, string_empty);
 
   Suite *suite = suite_create("String");
   suite_add_tcase(suite, tcase);

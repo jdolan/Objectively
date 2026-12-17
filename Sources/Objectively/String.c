@@ -616,10 +616,11 @@ static String *initWithCapacity(String *self, size_t capacity) {
 
   self = $(self, initWithMemory, NULL, 0);
   if (self) {
-    self->capacity = capacity;
-    if (self->capacity) {
-      self->chars = calloc(self->capacity, sizeof(char));
+    if (capacity > self->capacity) {
+      free(self->chars);
+      self->chars = calloc(capacity, sizeof(char));
       assert(self->chars);
+      self->capacity = capacity;
     }
   }
 
@@ -696,9 +697,15 @@ static String *initWithMemory(String *self, const ident mem, size_t length) {
 
   self = (String *) super(Object, self, init);
   if (self) {
-    self->chars = (char *) mem;
-    self->length = length;
-    self->capacity = self->chars ? length + 1 : 0;
+    if (mem) {
+      self->chars = (char *) mem;
+      self->length = length;
+      self->capacity = length + 1;
+    } else {
+      self->chars = calloc(1, sizeof(char));
+      assert(self->chars);
+      self->capacity = 1;
+    }
   }
 
   return self;
